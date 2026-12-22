@@ -15,6 +15,7 @@ pub mod launch;
 pub mod library;
 pub mod local;
 pub mod logging;
+pub mod needs;
 pub mod nvidia;
 pub mod optimizer;
 pub mod overlay;
@@ -179,6 +180,7 @@ pub fn run() {
             commands::game_framegen_get,
             commands::game_framegen_set,
             commands::game_nvidia,
+            commands::game_needs,
             commands::game_optimizer,
             commands::game_optimize,
             commands::nvidia_supported,

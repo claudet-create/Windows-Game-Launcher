@@ -1,5 +1,5 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, events, STORE_NAMES, unlistenAll, type AccountInfo, type FgMode, type GameDetail, type GameFramegen, type JobView, type Optimizer, type Settings } from "../api";
+import { api, events, STORE_NAMES, unlistenAll, type AccountInfo, type FgMode, type GameDetail, type GameFramegen, type JobView, type Need, type Optimizer, type Settings } from "../api";
 import { ownedByText } from "../libraryView";
 import { cardAction } from "../cardAction";
 import { upscales } from "../framegenView";
@@ -119,7 +119,17 @@ export const renderGameDetail: PageRender = (el, route) => {
     const needs = d.entry.needs_steam;
     if (needs) notes.push(info(ICONS.info, steamNote[needs][0], steamNote[needs][1]));
     if (d.entry.setup_script) notes.push(info(ICONS.info, "This game has setup steps WGL doesn't run", "If it doesn't start, that may be why."));
-    if (g.prerequisites.length > 0) {
+    if (inst && needed) {
+      for (const n of needed.filter((n) => n.missing)) {
+        const [primary, why, ...right] = n.link
+          ? [`Missing: ${n.name}`, "Install it, then come back here.", h("a", { class: "btn", href: n.link, target: "_blank" }, "Get it")]
+          : local
+            ? [`Missing file: ${n.name}`, "Put it back in the game's folder, or install the game again."]
+            : [`Missing file: ${n.name}`, "Verify brings it back if it's one of the game's own.", button("Verify", () => queue("repair", `Verifying ${g.title}`))];
+        const files = n.link ? ` (${n.files.join(", ")})` : "";
+        notes.push(card({ icon: icon(ICONS.info, "icon card-icon"), primary, secondary: `The game may not start without it${files}. ${why}`, right, extraClass: "warning" }));
+      }
+    } else if (g.prerequisites.length > 0) {
       notes.push(info(ICONS.info, `Needs ${g.prerequisites.join(", ")}`, "WGL doesn't install these. Install them yourself if the game asks."));
     }
     if (inst && resolution && frames && upscales(frames.upscaling, tab.upscaling)) {
@@ -289,6 +299,13 @@ export const renderGameDetail: PageRender = (el, route) => {
     } else if (g.install_size) {
       files.push(info(ICONS.stack, "Download size", formatBytes(g.install_size)));
     }
+    if (inst && needed) {
+      const have = needed.filter((n) => !n.missing).map((n) => n.name);
+      const missing = needed.length - have.length;
+      const found = have.length > 0 ? `On this PC: ${have.join(", ")}` : missing ? "" : "Nothing beyond Windows and its own files";
+      const store = g.prerequisites.length > 0 ? `${STORE_NAMES[g.key.store]} lists: ${g.prerequisites.join(", ")}` : "";
+      files.push(info(ICONS.stack, "What it needs", [missing ? `${missing} missing, see the top of this page` : "", found, store].filter(Boolean).join(" · ")));
+    }
     if (inst) {
       const [verb, what, ask, done] = local
         ? ["Remove", "Remove from WGL", "It leaves WGL's list. Its files stay on your PC.", "removed from WGL"]
@@ -335,7 +352,13 @@ export const renderGameDetail: PageRender = (el, route) => {
   let last: GameDetail | null = null;
   let nvidia: "dlss" | "smooth" | null = null;
   let optimizer: Optimizer | null = null;
+  let needed: Need[] | null = null;
   let tab: Pick<Settings["framegen"], "upscaling" | "generation"> = { upscaling: false, generation: "off" }; // the Frame Modifications tab's choices
+
+  async function checkNeeds(): Promise<void> {
+    needed = await api.gameNeeds(key).catch(() => null);
+    if (last) draw(last);
+  }
 
   async function load(): Promise<void> {
     try {
@@ -357,6 +380,7 @@ export const renderGameDetail: PageRender = (el, route) => {
           optimizer = found;
           if (last) draw(last);
         }).catch(() => {});
+        void checkNeeds();
       }
       void api.gameNvidia(key).then((found) => {
         if (found === nvidia) return;
@@ -382,6 +406,9 @@ export const renderGameDetail: PageRender = (el, route) => {
   }
   const redraw = () => last && draw(last);
   window.addEventListener("wgl:starting", redraw);
+  // Back from installing what was missing.
+  const back = () => needed?.some((n) => n.missing) && void checkNeeds();
+  window.addEventListener("focus", back);
   const unlisten = unlistenAll([
     events.library(() => load()),
     events.accounts(() => load()),
@@ -399,6 +426,7 @@ export const renderGameDetail: PageRender = (el, route) => {
   ]);
   return () => {
     window.removeEventListener("wgl:starting", redraw);
+    window.removeEventListener("focus", back);
     unlisten();
   };
 };

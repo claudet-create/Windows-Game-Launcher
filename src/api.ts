@@ -83,6 +83,14 @@ export interface Optimizer {
   /** WGL can set the size of the game's window, for upscaling. */
   window: boolean;
 }
+/** Something a game needs from Windows: a redistributable, or a file that belongs to none (no `link`). */
+export interface Need {
+  name: string;
+  link: string | null;
+  missing: boolean;
+  /** The missing files. */
+  files: string[];
+}
 /** A game's own choices: follow the tab's setting (`default` / `null`), or always its own. */
 export type GameFramegen = { upscaling: "default" | "off" | "on"; generation: FgMode | null; focus: boolean; target: number | null; limit: number | null; window: "quality" | "performance" | "own" };
 export type GameDetail = {
@@ -145,6 +153,8 @@ export const api = {
   gameFramegenSet: (game: string, choice: GameFramegen) => invoke<void>("game_framegen_set", { game, choice }),
   /** NVIDIA's frame generation for a game: its own DLSS, Smooth Motion from the driver, or neither. */
   gameNvidia: (game: string) => invoke<"dlss" | "smooth" | null>("game_nvidia", { game }),
+  /** Missing first; null when WGL can't tell. */
+  gameNeeds: (game: string) => invoke<Need[] | null>("game_needs", { game }),
   gameOptimizer: (game: string) => invoke<Optimizer>("game_optimizer", { game }),
   /** "" puts the game's original settings back; "file" uses `file`. */
   gameOptimize: (game: string, choice: Optimizer["choice"], file: string | null = null) => invoke<void>("game_optimize", { game, choice, file }),

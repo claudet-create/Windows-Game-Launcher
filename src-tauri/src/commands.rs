@@ -844,6 +844,25 @@ pub fn game_nvidia(state: State<'_, AppState>, game: String) -> Result<Option<&'
     Ok(if crate::nvidia::look(Path::new(&path)).own { Some("dlss") } else { wanted.then_some("smooth") })
 }
 
+/// What a game needs on this PC, missing first. None when WGL can't tell.
+#[tauri::command]
+pub async fn game_needs(state: State<'_, AppState>, game: String) -> Result<Option<Vec<crate::needs::Need>>, String> {
+    let key = parse_key(&game)?;
+    let Some((title, inst)) = state.library.find(&key).and_then(|e| Some((e.game.title, e.installed?))) else { return Ok(None) };
+    let path = PathBuf::from(inst.path);
+    let program = match state.accounts.store_for(&key, inst.account_id.as_deref()) {
+        Some(store) => store.program(&key, &path).await.ok(),
+        None => None,
+    };
+    tauri::async_runtime::spawn_blocking(move || {
+        let program = program.or_else(|| crate::install::archive::find_program(&path, &title))?;
+        let folder = if path.is_file() { crate::nvidia::root(&path) } else { &path };
+        crate::needs::look(&program, folder, &crate::needs::Pc::from_windows()?)
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
 /// What the optimizer can do for a game, and what it did.
 #[derive(Serialize)]
 pub struct OptimizerView {

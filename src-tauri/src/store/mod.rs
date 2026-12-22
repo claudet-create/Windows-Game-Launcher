@@ -152,6 +152,10 @@ pub type StoreResolver = std::sync::Arc<dyn Fn(&GameKey, Option<&str>) -> Option
 pub trait Store: Send + Sync {
     /// The command that starts an installed game in `dir`.
     async fn launch_spec(&self, game: &GameKey, dir: &Path) -> Result<LaunchSpec, StoreError>;
+    /// The program that command runs.
+    async fn program(&self, game: &GameKey, dir: &Path) -> Result<std::path::PathBuf, StoreError> {
+        Ok(self.launch_spec(game, dir).await?.exe)
+    }
     fn id(&self) -> StoreId;
     /// The linked account this store instance acts as (the store's own account id).
     fn account_id(&self) -> String;

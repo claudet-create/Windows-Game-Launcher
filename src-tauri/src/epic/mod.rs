@@ -393,6 +393,30 @@ impl EpicStore {
             .find(|a| a.app_name == app_name)
             .ok_or_else(|| StoreError::Other(format!("{app_name} is not in your Epic library")))
     }
+
+    /// An installed game's program and the arguments its files give it.
+    async fn launch_files(&self, game: &GameKey, dir: &Path) -> Result<(std::path::PathBuf, String), StoreError> {
+        let saved = self.db.as_ref().and_then(|db| {
+            crate::db::games::list_by_store(&db.lock().unwrap(), "epic")
+                .ok()?
+                .into_iter()
+                .find(|g| g.store_game_id == game.id)
+                .and_then(|g| launch_info(g.extra_json.as_deref()))
+        });
+        let (launch_exe, launch_command) = match saved {
+            Some(info) => info,
+            None => {
+                // Installed before launch info was saved: read it from the manifest once.
+                let (m, _) = self.manifest(game).await?;
+                (m.launch_exe, m.launch_command)
+            }
+        };
+        let exe = crate::install::paths::safe_join(dir, &launch_exe)?;
+        if !exe.is_file() {
+            return Err(StoreError::Other("Game files are missing. Try Verify.".into()));
+        }
+        Ok((exe, launch_command))
+    }
 }
 
 /// `(launch_exe, launch_command)` saved from a game's manifest, if any.
@@ -444,26 +468,13 @@ impl Store for EpicStore {
         Ok(())
     }
 
+    async fn program(&self, game: &GameKey, dir: &Path) -> Result<std::path::PathBuf, StoreError> {
+        // Without the sign-in code a start uses up.
+        Ok(self.launch_files(game, dir).await?.0)
+    }
+
     async fn launch_spec(&self, game: &GameKey, dir: &Path) -> Result<crate::store::LaunchSpec, StoreError> {
-        let saved = self.db.as_ref().and_then(|db| {
-            crate::db::games::list_by_store(&db.lock().unwrap(), "epic")
-                .ok()?
-                .into_iter()
-                .find(|g| g.store_game_id == game.id)
-                .and_then(|g| launch_info(g.extra_json.as_deref()))
-        });
-        let (launch_exe, launch_command) = match saved {
-            Some(info) => info,
-            None => {
-                // Installed before launch info was saved: read it from the manifest once.
-                let (m, _) = self.manifest(game).await?;
-                (m.launch_exe, m.launch_command)
-            }
-        };
-        let exe = crate::install::paths::safe_join(dir, &launch_exe)?;
-        if !exe.is_file() {
-            return Err(StoreError::Other("Game files are missing. Try Verify.".into()));
-        }
+        let (exe, launch_command) = self.launch_files(game, dir).await?;
         let cwd = exe.parent().map(Path::to_path_buf).unwrap_or_else(|| dir.to_path_buf());
         let code = self.exchange_code().await?;
         let name = self.display_name();
@@ -647,6 +658,17 @@ mod tests {
         assert!(spec.args.contains(&"-epicuserid=acc1".to_string()));
         assert!(spec.args.contains(&"-epicusername=Ed".to_string()));
         assert!(spec.args.contains(&"-epicapp=Fortnite".to_string()));
+    }
+
+    #[tokio::test]
+    async fn the_program_is_found_without_signing_in() {
+        let server = MockServer::start().await; // answers nothing
+        let s = store(&server, Arc::new(MemorySecrets::default())).await.with_db(db_with_launch_info("Game.exe"));
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::write(tmp.path().join("Game.exe"), b"MZ").unwrap();
+        let game = crate::store::GameKey { store: StoreId::Epic, id: "Fortnite".into() };
+        assert_eq!(s.program(&game, tmp.path()).await.unwrap(), tmp.path().join("Game.exe"));
+        assert!(server.received_requests().await.unwrap().is_empty());
     }
 
     #[tokio::test]

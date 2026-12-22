@@ -186,6 +186,7 @@ body.solid { background: var(--solid-bg); }
   border-bottom-color: var(--control-stroke-bottom);
   border-radius: var(--radius-control);
 }
+a.btn { display: inline-grid; place-items: center; text-decoration: none; }
 .btn { transition: background-color 0.15s ease; }
 .btn:hover { background: var(--control-bg-hover); }
 .tb-btn, .caption button { transition: background-color 0.15s ease, color 0.15s ease; }

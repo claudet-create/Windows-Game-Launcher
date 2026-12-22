@@ -13,6 +13,7 @@ One launcher for your PC games, styled like Windows 11 Settings. It downloads an
 - **WGL Frame Generation:** up to 4×, for any windowed or borderless game. Each game can have its own frame target and focus area.
 - **NVIDIA's own** frame generation (DLSS or Smooth Motion) instead, on cards that have it, and a frame limiter for each game.
 - **Game optimizer:** cleans up a game's picture (no motion blur, film grain or depth of field), makes it faster, or adds detail, by changing the game's own settings files. It can also put in a settings file you downloaded. One click puts everything back. For Unreal Engine and RE Engine games without anti-cheat.
+- **What a game needs:** finds the redistributables (Visual C++, DirectX, .NET and others) and files a game can't start without, says which are missing from this PC, and links to their makers' downloads.
 - **Themes:** light, dark, or one of seven with their own colours.
 - **Performance panel** over the game: frame rate, with and without generated frames, CPU, graphics card, memory and more. Ctrl + Alt + P turns it on and off.
 
