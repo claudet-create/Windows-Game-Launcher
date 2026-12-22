@@ -33,6 +33,8 @@ pub struct AppState {
     pub local: Arc<crate::local::LocalGames>,
     /// Pictures the user chose for their own games.
     pub local_art: PathBuf,
+    /// Games' own settings files, from before the optimizer changed them.
+    pub settings_backups: PathBuf,
 }
 
 pub const EVT_DOWNLOADS: &str = "downloads://changed";
@@ -69,6 +71,10 @@ impl LaunchEvents for TauriLaunchEvents {
     fn starting(&self, game: &GameKey, exe: &Path, folder: &Path) {
         use crate::{db::game_prefs, nvidia};
         let Some(state) = self.0.try_state::<AppState>() else { return };
+        if let Err(e) = size_window(&state, game) {
+            tracing::warn!(game = %game, error = %e, "couldn't set the game's window size");
+            let _ = self.0.emit(EVT_NOTE, "Couldn't set this game's resolution for upscaling. Set it in the game.");
+        }
         let (own, generates, before) = {
             let db = state.db.lock().unwrap();
             let own = game_prefs::framegen(&db, game);
@@ -104,6 +110,28 @@ impl LaunchEvents for TauriLaunchEvents {
             state.nvidia.lock().unwrap().remove(game);
         }
     }
+}
+
+/// Gives a game that WGL is going to upscale a smaller window, or puts the player's own back.
+/// shortcut: an old game that Windows enlarges with the screen's scale gets a window that much bigger, start it DPI aware if one turns up.
+fn size_window(state: &AppState, game: &GameKey) -> Result<(), String> {
+    use crate::{db::game_prefs, optimizer::{set_window, Look}};
+    let (want, before) = {
+        let db = state.db.lock().unwrap();
+        let own = game_prefs::framegen(&db, game);
+        let upscales = crate::framegen::effective(&settings::load(&db).framegen, own, false).is_some_and(|o| o.upscale) && crate::framegen::supported();
+        // With a launch resolution the whole screen is already smaller.
+        let screen = crate::display::SystemDisplay::current().filter(|_| upscales && game_prefs::launch_resolution(&db, game).is_none());
+        (screen.and_then(|s| Some((own.window.on(s)?, s))), game_prefs::window(&db, game))
+    };
+    if want.is_none() && before.is_none() {
+        return Ok(());
+    }
+    let found = match want.map(|_| look_for_settings(state, game)).transpose()? {
+        Some(Look::Ready(found)) => Some(found),
+        _ => None,
+    };
+    set_window(found.as_ref(), want, before.as_ref(), &backups(state, game), |r| game_prefs::set_window(&state.db.lock().unwrap(), game, r).map_err(|e| e.to_string()))
 }
 
 /// Starts WGL Upscaling for a game that just started (if it uses it), or stops it.
@@ -816,12 +844,94 @@ pub fn game_nvidia(state: State<'_, AppState>, game: String) -> Result<Option<&'
     Ok(if crate::nvidia::look(Path::new(&path)).own { Some("dlss") } else { wanted.then_some("smooth") })
 }
 
+/// What the optimizer can do for a game, and what it did.
+#[derive(Serialize)]
+pub struct OptimizerView {
+    /// "ready", "anti_cheat", "start_first" or "unknown".
+    state: &'static str,
+    /// "", "clean", "fast", "high", "clean_high" or "file".
+    choice: String,
+    changed: Vec<String>,
+    /// The files one from elsewhere may replace.
+    files: Vec<String>,
+    /// Whether WGL can set the size of its window, for upscaling.
+    window: bool,
+}
+
+fn backups(state: &AppState, key: &GameKey) -> PathBuf {
+    state.settings_backups.join(key.to_string().replace(':', "-"))
+}
+
+fn look_for_settings(state: &AppState, key: &GameKey) -> Result<crate::optimizer::Look, String> {
+    let path = installs::get(&state.db.lock().unwrap(), key.store.as_str(), &key.id).map_err(|e| e.to_string())?.map(|i| i.path);
+    Ok(match (path, crate::optimizer::Dirs::from_windows()) {
+        (Some(path), Some(dirs)) => crate::optimizer::look(Path::new(&path), &dirs),
+        _ => crate::optimizer::Look::Unknown,
+    })
+}
+
+#[tauri::command(async)]
+pub fn game_optimizer(state: State<'_, AppState>, game: String) -> Result<OptimizerView, String> {
+    use crate::optimizer::Look;
+    let key = parse_key(&game)?;
+    let (name, window, files) = match look_for_settings(&state, &key)? {
+        Look::Ready(found) => ("ready", found.sizes(), found.names),
+        Look::AntiCheat => ("anti_cheat", false, vec![]),
+        Look::StartFirst => ("start_first", false, vec![]),
+        Look::Unknown => ("unknown", false, vec![]),
+    };
+    let record = crate::db::game_prefs::optimized(&state.db.lock().unwrap(), &key);
+    let changed = record.iter().flat_map(|r| {
+        let swap = r.swap.iter().map(|s| format!("{} is your file", s.file.file_name().unwrap_or_default().to_string_lossy()));
+        r.edits.iter().map(|e| format!("{}: {}", e.key, e.after)).chain(swap)
+    }).collect();
+    Ok(OptimizerView { state: name, changed, choice: record.map(|r| r.choice).unwrap_or_default(), files, window })
+}
+
+/// `choice` "" puts the original settings back; "file" uses `file`, a settings file from elsewhere.
+#[tauri::command(async)]
+pub fn game_optimize(state: State<'_, AppState>, game: String, choice: String, file: Option<PathBuf>) -> Result<(), String> {
+    use crate::{db::game_prefs, optimizer::{optimize, Look, Want}};
+    let key = parse_key(&game)?;
+    ensure_not_running(&state.launches, &key)?;
+    let want = match (choice.as_str(), &file) {
+        ("", _) => None,
+        ("clean", _) => Some(Want::Clean),
+        ("fast", _) => Some(Want::Fast),
+        ("high", _) => Some(Want::High),
+        ("clean_high", _) => Some(Want::CleanHigh),
+        ("file", Some(f)) => Some(Want::File(f)),
+        _ => return Err("Unknown choice".into()),
+    };
+    undo_optimizer(&state, &key)?;
+    let Some(want) = want else { return Ok(()) };
+    let Look::Ready(found) = look_for_settings(&state, &key)? else { return Err("WGL can't change this game's settings".into()) };
+    let record = optimize(&found, want, &backups(&state, &key), |r| game_prefs::set_optimized(&state.db.lock().unwrap(), &key, r).map_err(|e| e.to_string()))?;
+    tracing::info!(game = %key, choice = record.choice, edits = record.edits.len(), "changed the game's settings");
+    Ok(())
+}
+
+fn undo_optimizer(state: &AppState, key: &GameKey) -> Result<(), String> {
+    use crate::db::game_prefs;
+    // Its window first, so a file kept or put back here has the player's own. The next start sets it again.
+    if let Some(record) = game_prefs::window(&state.db.lock().unwrap(), key) {
+        crate::optimizer::undo(&record)?;
+        game_prefs::set_window(&state.db.lock().unwrap(), key, None).map_err(|e| e.to_string())?;
+    }
+    let Some(record) = game_prefs::optimized(&state.db.lock().unwrap(), key) else { return Ok(()) };
+    crate::optimizer::undo(&record)?;
+    game_prefs::set_optimized(&state.db.lock().unwrap(), key, None).map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 pub async fn game_uninstall(app: AppHandle, state: State<'_, AppState>, game: String) -> Result<(), String> {
     let key = parse_key(&game)?;
     ensure_not_running(&state.launches, &key)?;
     if state.downloads.snapshot().iter().any(|j| j.game == key && matches!(j.state, crate::downloads::JobState::Active)) {
         return Err("Pause or cancel its download first".into());
+    }
+    if let Err(e) = undo_optimizer(&state, &key) {
+        tracing::warn!(game = %key, error = %e, "couldn't put the game's settings back");
     }
     if key.store == StoreId::Local {
         state.local.remove(&key)?;

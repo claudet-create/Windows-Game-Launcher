@@ -74,8 +74,17 @@ export type Settings = {
 export type CoverSize = "small" | "medium" | "large";
 export type Corner = "top-left" | "top-right" | "bottom-left" | "bottom-right";
 export type FgMode = "off" | "x1.5" | "x2" | "x3" | "x4" | "dynamic" | "fidelity" | "hitch";
+/** What WGL can do with a game's own settings files, and what it did. */
+export interface Optimizer {
+  state: "ready" | "anti_cheat" | "start_first" | "unknown";
+  choice: "" | "clean" | "fast" | "high" | "clean_high" | "file";
+  changed: string[];
+  files: string[];
+  /** WGL can set the size of the game's window, for upscaling. */
+  window: boolean;
+}
 /** A game's own choices: follow the tab's setting (`default` / `null`), or always its own. */
-export type GameFramegen = { upscaling: "default" | "off" | "on"; generation: FgMode | null; focus: boolean; target: number | null; limit: number | null };
+export type GameFramegen = { upscaling: "default" | "off" | "on"; generation: FgMode | null; focus: boolean; target: number | null; limit: number | null; window: "quality" | "performance" | "own" };
 export type GameDetail = {
   entry: LibraryEntry;
   latest_build: string | null;
@@ -136,6 +145,9 @@ export const api = {
   gameFramegenSet: (game: string, choice: GameFramegen) => invoke<void>("game_framegen_set", { game, choice }),
   /** NVIDIA's frame generation for a game: its own DLSS, Smooth Motion from the driver, or neither. */
   gameNvidia: (game: string) => invoke<"dlss" | "smooth" | null>("game_nvidia", { game }),
+  gameOptimizer: (game: string) => invoke<Optimizer>("game_optimizer", { game }),
+  /** "" puts the game's original settings back; "file" uses `file`. */
+  gameOptimize: (game: string, choice: Optimizer["choice"], file: string | null = null) => invoke<void>("game_optimize", { game, choice, file }),
   nvidiaSupported: () => invoke<boolean>("nvidia_supported"),
   limiterSupported: () => invoke<boolean>("limiter_supported"),
   framegenSupported: () => invoke<boolean>("framegen_supported"),

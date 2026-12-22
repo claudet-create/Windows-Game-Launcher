@@ -16,6 +16,7 @@ pub mod library;
 pub mod local;
 pub mod logging;
 pub mod nvidia;
+pub mod optimizer;
 pub mod overlay;
 pub mod perf;
 pub mod secrets;
@@ -102,7 +103,7 @@ fn build_state(handle: tauri::AppHandle) -> Result<AppState, Box<dyn std::error:
     );
     tauri::async_runtime::block_on(downloads.restore());
     let perf = Arc::new(perf::PerfMonitor::new());
-    Ok(AppState { db, accounts: registry, library, downloads, limiter, art_cache: paths.art_cache, launches, notify, perf, framegen, steam_signin: Default::default(), nvidia: Default::default(), local, local_art })
+    Ok(AppState { db, accounts: registry, library, downloads, limiter, art_cache: paths.art_cache, launches, notify, perf, framegen, steam_signin: Default::default(), nvidia: Default::default(), local, local_art, settings_backups: paths.data.join("settings-backups") })
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -178,6 +179,8 @@ pub fn run() {
             commands::game_framegen_get,
             commands::game_framegen_set,
             commands::game_nvidia,
+            commands::game_optimizer,
+            commands::game_optimize,
             commands::nvidia_supported,
             commands::limiter_supported,
             commands::framegen_supported,

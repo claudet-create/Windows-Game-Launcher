@@ -8,10 +8,11 @@ One launcher for your PC games, styled like Windows 11 Settings. It downloads an
 
 - **One library** for every store you link, with search, covers and several accounts per store.
 - **Downloads** with pause, resume, a queue, a speed limit, updates, and verify and repair.
-- **Your own games:** pick a game's `.exe` and WGL finds its cover and description. It never changes or deletes those files.
-- **WGL Upscaling:** run a game in a smaller window and fill your screen with it, using AMD FSR 1.
+- **Your own games:** pick a game's `.exe` and WGL finds its cover and description. It never deletes those files, and only the game optimizer changes any, when you ask it to.
+- **WGL Upscaling:** run a game in a smaller window and fill your screen with it, using AMD FSR 1. In many Unreal Engine games WGL sets that window for you.
 - **WGL Frame Generation:** up to 4×, for any windowed or borderless game. Each game can have its own frame target and focus area.
 - **NVIDIA's own** frame generation (DLSS or Smooth Motion) instead, on cards that have it, and a frame limiter for each game.
+- **Game optimizer:** cleans up a game's picture (no motion blur, film grain or depth of field), makes it faster, or adds detail, by changing the game's own settings files. It can also put in a settings file you downloaded. One click puts everything back. For Unreal Engine and RE Engine games without anti-cheat.
 - **Themes:** light, dark, or one of seven with their own colours.
 - **Performance panel** over the game: frame rate, with and without generated frames, CPU, graphics card, memory and more. Ctrl + Alt + P turns it on and off.
 
@@ -39,7 +40,7 @@ npm install
 npx tauri build --no-bundle
 ```
 
-The result is `src-tauri/target/release/wgl.exe`, which needs `wgl-fg.exe` beside it.
+The result is `src-tauri/target/release/wgl.exe`, which needs `wgl-fg.exe` beside it. `npm run quick` builds much faster, for trying a change, into `src-tauri/target/quick`.
 
 Tests: `cargo test` in `src-tauri`, and `npx vitest run`.
 

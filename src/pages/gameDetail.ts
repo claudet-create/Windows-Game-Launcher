@@ -1,4 +1,5 @@
-import { api, events, STORE_NAMES, unlistenAll, type AccountInfo, type FgMode, type GameDetail, type GameFramegen, type JobView, type Settings } from "../api";
+import { open } from "@tauri-apps/plugin-dialog";
+import { api, events, STORE_NAMES, unlistenAll, type AccountInfo, type FgMode, type GameDetail, type GameFramegen, type JobView, type Optimizer, type Settings } from "../api";
 import { ownedByText } from "../libraryView";
 import { cardAction } from "../cardAction";
 import { upscales } from "../framegenView";
@@ -186,19 +187,30 @@ export const renderGameDetail: PageRender = (el, route) => {
         );
       }
 
+      const more = (primary: string, secondary: string, control: HTMLElement) => card({ primary, secondary, right: [control], extraClass: "compact" });
+      const sizing: HTMLElement[] = [];
+      const screen = display?.current?.split("x").map(Number);
+      if (screen && !resolution && optimizer?.window && upscales(frames.upscaling, tab.upscaling)) {
+        const part = (of: number) => screen.map((n) => Math.floor((n * of) / 2) * 2).join(" × ");
+        const sizes: [string, string][] = [["quality", `${part(2 / 3)} (sharper)`], ["performance", `${part(1 / 2)} (faster)`], ["own", "Set it in the game"]];
+        sizing.push(more("Game resolution", "Set in a window when the game starts. Yours comes back when upscaling is off.", pick("Game resolution", sizes, frames.window, (v) => ({ window: v as GameFramegen["window"] }))));
+      }
+
       const modes: [FgMode, string][] = [["off", "Off"], ...GENERATION, ...LIGHT.map(([mode, name]): [FgMode, string] => [mode, name])];
       const mode = frames.generation ?? tab.generation;
       const maker = {
         dlss: "This game has NVIDIA's own. Turn it on in the game's graphics settings.",
         smooth: "NVIDIA Smooth Motion adds the frames for this game",
       };
+      const upscaled = upscales(frames.upscaling, tab.upscaling);
       modifications.push(
         info(
           ICONS.expand,
           "WGL Upscaling",
-          "Fills your screen with a smaller game window",
+          upscaled && optimizer && !optimizer.window ? "Fills your screen with a smaller game window. Choose windowed mode and a lower resolution in the game." : "Fills your screen with a smaller game window",
           pick("WGL Upscaling", [["default", `Use WGL setting (${tab.upscaling ? "On" : "Off"})`], ["off", "Off"], ["on", "On"]], frames.upscaling, (v) => ({ upscaling: v as GameFramegen["upscaling"] })),
         ),
+        ...sizing,
         info(
           ICONS.bolt,
           "WGL Frame Generation",
@@ -207,7 +219,6 @@ export const renderGameDetail: PageRender = (el, route) => {
         ),
       );
       // Only for frames WGL makes itself, so they are only here while it does.
-      const more = (primary: string, secondary: string, control: HTMLElement) => card({ primary, secondary, right: [control], extraClass: "compact" });
       if (!nvidia && isFull(mode)) {
         modifications.push(
           more("Frame target", "Adds only enough frames to get close to this", pick("Frame target", rates("As many as fit", [60, 75, 90, 100, 120, 144, 165, 180, 240]), String(frames.target ?? ""), (v) => ({ target: Number(v) || null }))),
@@ -232,6 +243,38 @@ export const renderGameDetail: PageRender = (el, route) => {
           }), "Run as administrator"),
         ),
       );
+    }
+
+    const tuning: HTMLElement[] = [];
+    if (inst && optimizer) {
+      const { state, choice, changed, files: names } = optimizer;
+      const optimize = (to: Optimizer["choice"], file: string | null = null) => act(async () => {
+        try {
+          await api.gameOptimize(key, to, file);
+          toast(to ? `${g.title}'s settings are changed. Start it to see the difference.` : `${g.title} has its original settings back`);
+        } finally {
+          optimizer = await api.gameOptimizer(key).catch(() => optimizer);
+          draw(last!);
+        }
+      });
+      const why = {
+        ready: "Cleaner takes out motion blur, film grain and other lens effects. High fidelity adds detail and costs frames. WGL changes the game's own settings files and remembers what they were. Close the game first.",
+        anti_cheat: "This game has anti-cheat, which can take changed files for cheating. WGL leaves it alone.",
+        start_first: "Start the game once, so it makes its settings files. Then come back here.",
+        unknown: "WGL doesn't know this game's settings files. Use the game's own graphics settings.",
+      };
+      const choices: [string, string][] = [["", "Original settings"], ["clean", "Cleaner picture"], ["fast", "Cleaner and faster"], ["high", "High fidelity"], ["clean_high", "Cleaner, high fidelity"], ...(choice === "file" ? [["file", "Your file"] as [string, string]] : [])];
+      tuning.push(info(ICONS.tune, "Optimize settings", why[state], ...(state === "ready" ? [dropdown(choices, choice, (v) => optimize(v as Optimizer["choice"]), "Optimize settings")] : [])));
+      if (state === "ready") {
+        const choose = button("Choose file", async () => {
+          const file = await open({ multiple: false, title: "Choose a settings file", filters: [{ name: "Settings files", extensions: ["ini"] }] });
+          if (typeof file === "string") await optimize("file", file);
+        });
+        tuning.push(card({ primary: "Use a file you downloaded", secondary: `Takes the place of the game's own file with the same name: ${names.join(", ")}`, right: [choose], extraClass: "compact" }));
+      }
+      if (choice) {
+        tuning.push(card({ primary: "What changed", secondary: changed.join(" · "), right: [button("Put back", () => optimize(""))], extraClass: "compact" }));
+      }
     }
 
     const files: HTMLElement[] = [];
@@ -274,6 +317,7 @@ export const renderGameDetail: PageRender = (el, route) => {
       ...notes,
       ...section("Playing", playing),
       ...section("Frame Modifications", modifications),
+      ...section("Game Optimizer", tuning),
       ...section("Files", files),
       ...section("Account", names.length > 0 ? [info(ICONS.person, ownedByText(names))] : []),
     );
@@ -290,6 +334,7 @@ export const renderGameDetail: PageRender = (el, route) => {
   let job: JobView | undefined;
   let last: GameDetail | null = null;
   let nvidia: "dlss" | "smooth" | null = null;
+  let optimizer: Optimizer | null = null;
   let tab: Pick<Settings["framegen"], "upscaling" | "generation"> = { upscaling: false, generation: "off" }; // the Frame Modifications tab's choices
 
   async function load(): Promise<void> {
@@ -306,7 +351,13 @@ export const renderGameDetail: PageRender = (el, route) => {
       tab = await api.settingsGet().then((s) => s.framegen).catch(() => tab);
       last = await api.gameDetail(key);
       draw(last);
-      // Looks through the game's folder, which can take a moment.
+      // These look through the game's folder, which can take a moment.
+      if (last.entry.installed) {
+        void api.gameOptimizer(key).then((found) => {
+          optimizer = found;
+          if (last) draw(last);
+        }).catch(() => {});
+      }
       void api.gameNvidia(key).then((found) => {
         if (found === nvidia) return;
         nvidia = found;

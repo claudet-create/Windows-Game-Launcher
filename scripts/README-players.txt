@@ -4,8 +4,7 @@ Downloads and plays your Epic Games, GOG, Steam, itch.io and Amazon games withou
 launchers, and games you add yourself. It can also upscale any windowed game and show generated
 frames between its real ones.
 
-To start: take both programs out of the zip into one folder, then open wgl.exe. There is also an
-installer, WGL-...-setup.exe, if you'd rather have WGL in the Start menu.
+To start: take both programs out of the zip into one folder, then open wgl.exe.
 
 - Needs 64-bit Windows 10 or 11 and Microsoft Edge WebView2, which Windows 11 already has
   (https://developer.microsoft.com/microsoft-edge/webview2/).

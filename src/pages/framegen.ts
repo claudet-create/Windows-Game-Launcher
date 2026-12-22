@@ -42,7 +42,7 @@ export const renderFrameGen: PageRender = (el) => {
         icon: icon(ICONS.info, "icon card-icon"),
         primary: "How to use it",
         secondary:
-          "Run the game in windowed or borderless mode. For more frames per second, set it to a smaller window, like 1280 × 720, and let upscaling fill your screen. Switching away from the game hides it. Both add a little input delay. Extra frames pause while a game runs under 20 fps, because they would only slow it down further.",
+          "Run the game in windowed or borderless mode. For more frames per second, set it to a smaller window, like 1280 × 720, and let upscaling fill your screen. In many Unreal Engine games WGL sets that window for you. Switching away from the game hides it. Both add a little input delay. Extra frames pause while a game runs under 20 fps, because they would only slow it down further.",
       }),
       card({
         icon: icon(ICONS.info, "icon card-icon"),

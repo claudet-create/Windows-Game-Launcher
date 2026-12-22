@@ -1,12 +1,13 @@
 {
   "name": "wgl",
   "private": true,
-  "version": "0.3.0",
+  "version": "1.0.0",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc && vite build",
+    "quick": "tauri build --no-bundle -- --profile quick",
     "preview": "vite preview",
     "test": "vitest run --passWithNoTests",
     "tauri": "tauri"

@@ -52,6 +52,7 @@ export const ICONS = {
   bolt: "\uE945",
   screen: "\uE7F4",
   expand: "\uE740",
+  tune: "\uE9E9",
 };
 
 /** A card row like the ones in Windows Settings. */

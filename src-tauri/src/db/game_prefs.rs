@@ -1,5 +1,6 @@
 //! Per-game preferences, kept in the `settings` table under `launch_resolution:<store>:<id>`,
-//! `framegen:<store>:<id>`, `run_as_admin:<store>:<id>` and `nvidia:<store>:<id>`.
+//! `framegen:<store>:<id>`, `run_as_admin:<store>:<id>`, `nvidia:<store>:<id>`, `optimized:<store>:<id>`
+//! and `window:<store>:<id>`.
 
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::{Deserialize, Serialize};
@@ -68,6 +69,50 @@ pub fn set_nvidia(conn: &Connection, game: &GameKey, changes: &[Change]) -> rusq
     put(conn, &format!("smooth_motion:{game}"), None)
 }
 
+/// What the optimizer changed in the game's settings files.
+pub fn optimized(conn: &Connection, game: &GameKey) -> Option<crate::optimizer::Record> {
+    get(conn, &format!("optimized:{game}")).and_then(|v| serde_json::from_str(&v).ok())
+}
+
+pub fn set_optimized(conn: &Connection, game: &GameKey, record: Option<&crate::optimizer::Record>) -> rusqlite::Result<()> {
+    let json = record.map(|r| serde_json::to_string(r).expect("a record serializes"));
+    put(conn, &format!("optimized:{game}"), json.as_deref())
+}
+
+/// The window size WGL set in the game's settings, for upscaling.
+pub fn window(conn: &Connection, game: &GameKey) -> Option<crate::optimizer::Record> {
+    get(conn, &format!("window:{game}")).and_then(|v| serde_json::from_str(&v).ok())
+}
+
+pub fn set_window(conn: &Connection, game: &GameKey, record: Option<&crate::optimizer::Record>) -> rusqlite::Result<()> {
+    let json = record.map(|r| serde_json::to_string(r).expect("a record serializes"));
+    put(conn, &format!("window:{game}"), json.as_deref())
+}
+
+/// The window WGL gives a game it upscales, where it can.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum WindowSize {
+    /// Two thirds of the screen each way.
+    #[default]
+    Quality,
+    /// Half of it.
+    Performance,
+    /// The player sets it in the game.
+    Own,
+}
+
+impl WindowSize {
+    pub fn on(self, screen: Resolution) -> Option<Resolution> {
+        let part = |n: u32| match self {
+            WindowSize::Quality => Some(n * 2 / 3 / 2 * 2), // even, as some games need
+            WindowSize::Performance => Some(n / 4 * 2),
+            WindowSize::Own => None,
+        };
+        Some(Resolution { width: part(screen.width)?, height: part(screen.height)? })
+    }
+}
+
 /// Follow the tab's setting, or always off / on.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -90,6 +135,7 @@ pub struct GameFramegen {
     pub target: Option<u32>,
     /// The most frames per second the game itself makes.
     pub limit: Option<u32>,
+    pub window: WindowSize,
 }
 
 pub fn framegen(conn: &Connection, game: &GameKey) -> GameFramegen {
@@ -109,6 +155,15 @@ pub fn set_framegen(conn: &Connection, game: &GameKey, choice: GameFramegen) -> 
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn upscaled_games_get_part_of_the_screen() {
+        let on = |size: WindowSize, width, height| size.on(Resolution { width, height }).map(|r| (r.width, r.height));
+        assert_eq!(on(WindowSize::Quality, 3840, 2160), Some((2560, 1440)));
+        assert_eq!(on(WindowSize::Quality, 2560, 1440), Some((1706, 960)));
+        assert_eq!(on(WindowSize::Performance, 3840, 2160), Some((1920, 1080)));
+        assert_eq!(on(WindowSize::Own, 3840, 2160), None);
+    }
+
     #[test]
     fn remembers_what_it_changed_in_nvidias_settings() {
         let conn = open_in_memory().unwrap();
@@ -163,7 +218,7 @@ mod tests {
     fn framegen_choices_are_separate_round_trip_and_clear() {
         let conn = open_in_memory().unwrap();
         assert_eq!(framegen(&conn, &g("1")), GameFramegen::default());
-        let chosen = GameFramegen { upscaling: FgChoice::Off, generation: Some(FgMode::X3), focus: true, target: Some(120), limit: Some(48) };
+        let chosen = GameFramegen { upscaling: FgChoice::Off, generation: Some(FgMode::X3), focus: true, target: Some(120), limit: Some(48), window: WindowSize::Own };
         set_framegen(&conn, &g("1"), chosen).unwrap();
         assert_eq!(framegen(&conn, &g("1")), chosen);
         assert_eq!(framegen(&conn, &g("2")), GameFramegen::default(), "per game");

@@ -71,15 +71,26 @@ pub struct Found {
     pub own: bool,
     /// Unreal games start their real program from a small one: these are the real ones.
     pub shipping: Vec<PathBuf>,
+    /// It has anti-cheat, which may take changed settings for cheating.
+    pub anti_cheat: bool,
 }
+
+/// A game's folder, from its folder or its program.
+pub fn root(path: &Path) -> &Path {
+    let root = if path.is_file() { path.parent().unwrap_or(path) } else { path };
+    if !root.ends_with("Binaries/Win64") && !root.ends_with("Binaries/Win32") {
+        return root;
+    }
+    // An Unreal game's program is deep inside it: Binaries is in the project's folder, or in Unreal 3 beside it.
+    let above = root.ancestors().nth(2).unwrap_or(root);
+    if above.join("Engine").is_dir() { above } else { above.parent().unwrap_or(above) }
+}
+
+const ANTI_CHEAT: [&str; 7] = ["easyanticheat", "battleye", "anticheat", "anti-cheat", "_eac_", "_eac.", "start_protected_game"];
 
 /// Looks through a game's folder (`path` may also be its program).
 pub fn look(path: &Path) -> Found {
-    let mut root = if path.is_file() { path.parent().unwrap_or(path) } else { path };
-    if root.ends_with("Binaries/Win64") {
-        root = root.ancestors().nth(3).unwrap_or(root); // DLSS is elsewhere in an Unreal game
-    }
-    let (mut found, mut folders, mut seen) = (Found::default(), std::collections::VecDeque::from([root.to_path_buf()]), 0);
+    let (mut found, mut folders, mut seen) = (Found::default(), std::collections::VecDeque::from([root(path).to_path_buf()]), 0);
     while let Some(folder) = folders.pop_front() {
         for e in std::fs::read_dir(folder).into_iter().flatten().flatten() {
             seen += 1;
@@ -87,6 +98,7 @@ pub fn look(path: &Path) -> Found {
                 return found; // shortcut: the nearest 30,000 files, more if a big game's DLSS is missed
             }
             let name = e.file_name().to_string_lossy().to_lowercase();
+            found.anti_cheat |= ANTI_CHEAT.iter().any(|a| name.contains(a));
             if e.file_type().is_ok_and(|t| t.is_dir()) {
                 folders.push_back(e.path());
             } else if name == "nvngx_dlssg.dll" {
@@ -358,7 +370,7 @@ mod tests {
         };
         let start = put("Game.exe");
         let real = put("Game/Binaries/Win64/Game-Win64-Shipping.exe");
-        assert_eq!(look(dir.path()), Found { own: false, shipping: vec![real.clone()] });
+        assert_eq!(look(dir.path()), Found { shipping: vec![real.clone()], ..Default::default() });
         assert!(!look(&start).own);
         put("Engine/Plugins/DLSS/nvngx_dlssg.dll");
         assert!(look(dir.path()).own && look(&start).own);
