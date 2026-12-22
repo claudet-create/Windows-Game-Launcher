@@ -11,6 +11,13 @@ pub enum Theme {
     System,
     Light,
     Dark,
+    Black,
+    Slate,
+    Forest,
+    Plum,
+    Sand,
+    Mist,
+    Blossom,
 }
 
 /// Fields a saved copy doesn't have yet get their default.

@@ -27,7 +27,7 @@ pub struct Launch {
 pub struct App {
     pub id: u32,
     pub name: String,
-    /// A game (or demo) with a Windows version.
+    /// A game (or its demo) with a Windows version, and not some other program.
     pub playable_kind: bool,
     pub art: Option<String>,
     pub depots: Vec<Depot>,
@@ -69,6 +69,14 @@ fn launcher_of(exe: &str) -> Option<&'static str> {
         "com.epicgames.launcher" => "Epic Games Launcher",
         _ => "another launcher",
     })
+}
+
+/// Steam calls some programs a game or a demo (3DMark's demo, say), but their genres are all from its
+/// software shelf: 50 to 60, from Accounting to Game Development. Free to Play (37) and Early Access
+/// (70) can be on either.
+fn is_software(genres: &[u32]) -> bool {
+    let shelf = |g: &u32| (50..=60).contains(g);
+    genres.iter().any(shelf) && genres.iter().all(|g| shelf(g) || matches!(g, 37 | 70))
 }
 
 impl App {
@@ -116,10 +124,11 @@ impl App {
         let art = picture(&["common", "library_assets_full", "library_capsule", "image"]).or_else(|| picture(&["common", "header_image"]));
         let os = text(&kv, &["common", "oslist"]);
         let kind = text(&kv, &["common", "type"]).to_ascii_lowercase();
+        let genres: Vec<u32> = at(&kv, &["common", "genres"]).map(children).unwrap_or_default().into_iter().filter_map(|g| g.as_str()?.parse().ok()).collect();
         Ok(App {
             id,
             name: text(&kv, &["common", "name"]).into(),
-            playable_kind: matches!(kind.as_str(), "game" | "demo" | "beta") && (os.is_empty() || os.contains("windows")),
+            playable_kind: matches!(kind.as_str(), "game" | "demo" | "beta") && !is_software(&genres) && (os.is_empty() || os.contains("windows")),
             art: art.map(|a| format!("https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/{id}/{a}")),
             size: found.iter().map(|(_, size, _)| size).sum(),
             depots: found.into_iter().map(|(d, _, _)| d).collect(),
@@ -198,6 +207,12 @@ mod tests {
         assert!(!app(&GAME.replace("windows,macos,linux", "macos,linux")).playable_kind);
         assert!(!app(&GAME.replace(r#""type" "Game""#, r#""type" "Tool""#)).playable_kind);
         assert!(app(&GAME.replace(r#""type" "Game""#, r#""type" "demo""#)).playable_kind);
+        assert!(!app(&GAME.replace(r#""type" "Game""#, r#""type" "Application""#)).playable_kind);
+        let with = |genres: &str| app(&GAME.replace(r#""type" "Game""#, &format!(r#""type" "Demo" "genres" {{ {genres} }}"#))).playable_kind;
+        assert!(!with(r#""0" "57""#), "3DMark's demo");
+        assert!(!with(r#""0" "57" "1" "37""#), "a free program");
+        assert!(with(r#""0" "23" "1" "28""#));
+        assert!(with(r#""0" "54" "1" "28""#), "a simulation that teaches something is a game");
         assert!(app(&GAME.replace(r#""oslist" "windows,macos,linux""#, "")).playable_kind, "old games don't say");
     }
 

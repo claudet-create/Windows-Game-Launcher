@@ -15,6 +15,14 @@ pub struct FgFps {
     pub mode: Option<FgMode>,
 }
 
+impl FgFps {
+    /// What a count of a game's frames means while NVIDIA Smooth Motion adds one after each real one.
+    // shortcut: a count stops at the screen's refresh rate, so above it the real rate reads low; ask the driver if that matters
+    pub fn with_smooth_motion(self) -> FgFps {
+        FgFps { real: self.real.div_ceil(2), shown: self.real, mode: Some(FgMode::X2) }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Line {
     /// The first picture is on screen.
@@ -48,6 +56,13 @@ pub fn parse_line(line: &str) -> Option<Line> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn smooth_motion_makes_every_second_frame() {
+        let counted = |real| FgFps { real, shown: real, mode: None }.with_smooth_motion();
+        assert_eq!(counted(120), FgFps { real: 60, shown: 120, mode: Some(FgMode::X2) });
+        assert_eq!(counted(0).real, 0);
+    }
 
     #[test]
     fn protocol_round_trips() {

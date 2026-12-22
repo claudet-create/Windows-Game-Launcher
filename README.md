@@ -12,7 +12,8 @@ One launcher for your PC games, styled like Windows 11 Settings. It downloads an
 - **WGL Upscaling:** run a game in a smaller window and fill your screen with it, using AMD FSR 1.
 - **WGL Frame Generation:** up to 4×, for any windowed or borderless game. Each game can have its own frame target and focus area.
 - **NVIDIA's own** frame generation (DLSS or Smooth Motion) instead, on cards that have it, and a frame limiter for each game.
-- **Performance panel** over the game: frame rate, CPU, graphics card, memory and more. Ctrl + Alt + P turns it on and off.
+- **Themes:** light, dark, or one of seven with their own colours.
+- **Performance panel** over the game: frame rate, with and without generated frames, CPU, graphics card, memory and more. Ctrl + Alt + P turns it on and off.
 
 ![Frame Modifications in WGL](.github/frame-modifications.png)
 

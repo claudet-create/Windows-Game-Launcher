@@ -22,7 +22,7 @@ export const LIGHT: [mode: FgMode, name: string, what: string][] = [
   ["fidelity", "Fidelity generation", "One generated frame after every 2 to 4 real ones, so nearly everything you see is the game's own picture. Motion is less smooth than with frame generation."],
   ["hitch", "Hitch filler", "Generated frames only where the game misses one, to hide stutter. Your frame rate stays the same, and the picture comes about three quarters of a frame later. Helps with short hitches, not long freezes."],
 ];
-const isFull = (mode: FgMode) => GENERATION.some(([m]) => m === mode);
+export const isFull = (mode: FgMode) => GENERATION.some(([m]) => m === mode);
 
 const FEWER = "WGL uses fewer, or pauses, when they wouldn't fit on your screen: 2× needs a game at half its refresh rate or below, 3× a third and 4× a quarter.";
 const modeText = (mode: FgMode) =>

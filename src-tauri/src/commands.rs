@@ -725,7 +725,10 @@ pub struct DisplayModes {
 pub async fn perf_snapshot(state: State<'_, AppState>) -> Result<crate::perf::Snapshot, String> {
     let perf = state.perf.clone();
     let mut snap = tauri::async_runtime::spawn_blocking(move || perf.snapshot()).await.map_err(|e| e.to_string())?;
-    snap.framegen = state.framegen.stats();
+    snap.framegen = state.framegen.stats().map(|(game, fps)| match fps.mode {
+        None if crate::nvidia::smooths(&state.launches.process_ids(&game)) => fps.with_smooth_motion(),
+        _ => fps,
+    });
     Ok(snap)
 }
 

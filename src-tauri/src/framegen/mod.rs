@@ -154,9 +154,9 @@ impl FramegenManager {
         self.games.lock().unwrap().get(game).is_some_and(|s| s.counts)
     }
 
-    /// The latest frame rates from a running helper.
-    pub fn stats(&self) -> Option<FgFps> {
-        self.stats.lock().unwrap().values().next().copied()
+    /// The latest frame rates from a running helper, and the game they are from.
+    pub fn stats(&self) -> Option<(GameKey, FgFps)> {
+        self.stats.lock().unwrap().iter().next().map(|(game, fps)| (game.clone(), *fps))
     }
 }
 
@@ -463,7 +463,7 @@ mod tests {
         fn reads_stats_and_ready_from_stdout() {
             let r = rig("cmd", &["/c", "echo ready& echo fps 60 120& ping -n 3 127.0.0.1 >nul"]);
             r.mgr.start(game(), OPTS, Box::new(|| Some(5)));
-            assert!(until(|| r.mgr.stats() == Some(FgFps { real: 60, shown: 120, mode: None }), Duration::from_secs(2)), "{:?}", r.mgr.stats());
+            assert!(until(|| r.mgr.stats() == Some((game(), FgFps { real: 60, shown: 120, mode: None })), Duration::from_secs(2)), "{:?}", r.mgr.stats());
             assert_eq!(r.ready.load(Ordering::SeqCst), 1);
             r.mgr.stop(&game());
             assert!(until(|| r.mgr.stats().is_none(), Duration::from_secs(3)), "stats kept after the helper ended");

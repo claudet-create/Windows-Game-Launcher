@@ -100,3 +100,16 @@
   --flyout-stroke: rgba(0, 0, 0, 0.2);
   color-scheme: dark;
 }
+
+/* Themes with colours of their own, on top of light or dark (see THEMES in settings.ts). They cover
+   Mica, and !important because Windows' accent is set on the element itself. */
+:root:is([data-theme="black"], [data-theme="slate"], [data-theme="forest"], [data-theme="plum"], [data-theme="mist"], [data-theme="sand"], [data-theme="blossom"]) body { background: var(--solid-bg); }
+
+:root[data-theme="black"] { --accent: #6b7f99 !important; --solid-bg: #000000; --flyout-bg: rgba(24, 24, 24, 0.97); --card-bg: rgba(255, 255, 255, 0.075); --card-bg-hover: rgba(255, 255, 255, 0.115); --card-stroke: rgba(255, 255, 255, 0.06); }
+:root[data-theme="slate"] { --accent: #2f7fe0 !important; --solid-bg: #1a212d; --flyout-bg: rgba(38, 47, 63, 0.97); }
+:root[data-theme="forest"] { --accent: #2f9e62 !important; --solid-bg: #16201b; --flyout-bg: rgba(33, 46, 39, 0.97); }
+:root[data-theme="plum"] { --accent: #9a55cf !important; --solid-bg: #211a29; --flyout-bg: rgba(48, 38, 59, 0.97); }
+
+:root[data-theme="mist"] { --accent: #2b6a94 !important; --solid-bg: #e8eef3; --flyout-bg: rgba(248, 251, 253, 0.97); }
+:root[data-theme="sand"] { --accent: #8f5b2b !important; --solid-bg: #f4eee4; --flyout-bg: rgba(253, 250, 245, 0.97); }
+:root[data-theme="blossom"] { --accent: #b03f6a !important; --solid-bg: #f9edf0; --flyout-bg: rgba(255, 250, 251, 0.97); }

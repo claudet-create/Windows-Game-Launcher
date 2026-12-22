@@ -53,7 +53,7 @@ export type JobView = {
   kind: JobKind;
   dir: string;
 };
-export type Theme = "system" | "light" | "dark";
+export type Theme = "system" | "light" | "dark" | "black" | "slate" | "forest" | "plum" | "sand" | "mist" | "blossom";
 export type Settings = {
   install_root: string;
   max_concurrent: number;

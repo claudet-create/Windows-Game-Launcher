@@ -50,6 +50,8 @@ export const ICONS = {
   stop: "\uE71A",
   bell: "\uEA8F",
   bolt: "\uE945",
+  screen: "\uE7F4",
+  expand: "\uE740",
 };
 
 /** A card row like the ones in Windows Settings. */

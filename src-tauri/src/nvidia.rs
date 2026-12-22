@@ -10,6 +10,8 @@ use serde::{Deserialize, Serialize};
 
 use windows::core::{s, w, Interface};
 use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIDevice, IDXGIFactory1};
+use windows::Win32::Foundation::CloseHandle;
+use windows::Win32::System::Diagnostics::ToolHelp::{CreateToolhelp32Snapshot, Module32FirstW, Module32NextW, MODULEENTRY32W, TH32CS_SNAPMODULE};
 use windows::Win32::System::LibraryLoader::{GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32};
 
 /// "Smooth Motion - Enable": NVIDIA doesn't document it. From nvidiaProfileInspector's
@@ -38,6 +40,28 @@ fn has_smooth_motion(card: &str, driver: i64) -> bool {
     let series = card.split("GeForce RTX ").nth(1).and_then(|n| n.get(..4)).and_then(|n| n.parse::<u32>().ok());
     let version = ((driver >> 16 & 0xFFFF) % 10 * 10_000 + (driver & 0xFFFF)) as u32;
     series.is_some_and(|n| n >= 4000) && version >= DRIVER
+}
+
+/// Whether Smooth Motion is at work in one of these programs: the driver only loads this part into a
+/// program then. Windows doesn't show what is loaded in a program that runs as administrator.
+pub fn smooths(pids: &[u32]) -> bool {
+    pids.iter().any(|&pid| has_loaded(pid, "nvpresent64.dll"))
+}
+
+fn has_loaded(pid: u32, dll: &str) -> bool {
+    unsafe {
+        // Windows asks to try again when the program is loading something at that moment.
+        let Some(snapshot) = (0..3).find_map(|_| CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, pid).ok()) else { return false };
+        let mut e = MODULEENTRY32W { dwSize: std::mem::size_of::<MODULEENTRY32W>() as u32, ..Default::default() };
+        let (mut more, mut found) = (Module32FirstW(snapshot, &mut e), false);
+        while more.is_ok() && !found {
+            let name = String::from_utf16_lossy(&e.szModule);
+            found = name.split('\0').next().is_some_and(|n| n.eq_ignore_ascii_case(dll));
+            more = Module32NextW(snapshot, &mut e);
+        }
+        let _ = CloseHandle(snapshot);
+        found
+    }
 }
 
 /// What a look through a game's folder found.
@@ -353,6 +377,14 @@ mod tests {
     #[test]
     fn programs_are_named_like_nvidia_does() {
         assert_eq!(app_name(Path::new(r"C:\Games\Some Game\Bin\Play.EXE")), "bin/play.exe");
+    }
+
+    #[test]
+    fn sees_what_a_program_has_loaded() {
+        let me = std::process::id();
+        assert!(has_loaded(me, "KERNEL32.dll"));
+        assert!(!has_loaded(me, "nvpresent64.dll"), "nothing smooths a test");
+        assert!(!smooths(&[]));
     }
 
     #[test]

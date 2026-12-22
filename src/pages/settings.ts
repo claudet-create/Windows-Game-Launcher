@@ -6,14 +6,30 @@ import { button, card, errText, h, icon, ICONS, saveSettings, toast, toggleSwitc
 import { dropdown } from "./dropdown";
 import { setSmoothScroll } from "../smoothScroll";
 
+/** Every theme, and whether it builds on Windows' light or dark look. The colours are in tokens.css. */
+export const THEMES: [theme: Theme, name: string, base: "light" | "dark" | null][] = [
+  ["system", "Use system setting", null],
+  ["light", "Light", "light"],
+  ["dark", "Dark", "dark"],
+  ["black", "Black", "dark"],
+  ["slate", "Slate", "dark"],
+  ["forest", "Forest", "dark"],
+  ["plum", "Plum", "dark"],
+  ["mist", "Mist", "light"],
+  ["sand", "Sand", "light"],
+  ["blossom", "Blossom", "light"],
+];
+
 export function applyTheme(theme: Theme): void {
   const root = document.documentElement;
-  root.classList.toggle("light", theme === "light");
-  root.classList.toggle("dark", theme === "dark");
+  const base = THEMES.find(([t]) => t === theme)?.[2] ?? null;
+  root.classList.toggle("light", base === "light");
+  root.classList.toggle("dark", base === "dark");
+  root.dataset.theme = theme;
   // The Mica backdrop follows the window's theme, so a forced light/dark page needs a matching window.
   try {
     getCurrentWindow()
-      .setTheme(theme === "system" ? null : theme)
+      .setTheme(base)
       .catch(() => {});
   } catch {
     /* outside Tauri */
@@ -77,8 +93,8 @@ export const renderSettings: PageRender = (el) => {
       row(
         ICONS.theme,
         "Theme",
-        "Light, dark, or follow Windows",
-        dropdown([["system", "Use system setting"], ["light", "Light"], ["dark", "Dark"]], s.theme, (v) => {
+        "The first three use your Windows accent colour. The others have their own.",
+        dropdown(THEMES.map(([theme, name]): [string, string] => [theme, name]), s.theme, (v) => {
           applyTheme(v as Theme);
           change((s) => (s.theme = v as Theme));
         }, "Theme"),
