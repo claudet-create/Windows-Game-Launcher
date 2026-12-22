@@ -1,0 +1,79 @@
+[package]
+name = "wgl"
+version = "0.2.0"
+description = "WGL: Windows Game Launcher"
+authors = ["Edward"]
+license = "GPL-3.0-or-later"
+edition = "2024"
+default-run = "wgl"
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "wgl_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-notification = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.37", features = ["bundled"] }
+thiserror = "2"
+keyring = { version = "3", features = ["windows-native"] }
+regex = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing-appender = "0.2"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "fs"] }
+tokio-util = "0.7"
+async-trait = "0.1"
+futures = "0.3"
+fs4 = "0.13"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "gzip"] }
+urlencoding = "2"
+url = "2"
+sha1 = "0.10"
+md-5 = "0.10"
+sha2 = "0.10"
+lzma-rs = "0.3"
+json5 = "0.4"
+flate2 = "1"
+hex = "0.4"
+base64 = "0.22"
+# Pinned: young library, no stability promise (see the Steam design).
+steamroom = "=0.3.0"
+rustls = { version = "0.23", default-features = false, features = ["aws_lc_rs"] }
+prost = "0.14"
+zip = { version = "8", default-features = false, features = ["deflate"] }
+qrcode = { version = "0.14", default-features = false, features = ["svg"] }
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["test-util", "net", "io-util"] }
+wiremock = "0.6"
+
+[features]
+fake-store = []
+
+[target.'cfg(windows)'.dependencies]
+window-vibrancy = "0.6"
+windows = { version = "0.61", features = ["UI_ViewManagement", "UI", "Win32_Globalization", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_Graphics_Dxgi", "Win32_System_Performance", "Win32_System_Registry", "Win32_System_SystemInformation", "Wdk", "Wdk_Graphics", "Wdk_Graphics_Direct3D", "Win32_Security", "Win32_System_JobObjects", "Win32_System_Threading", "Win32_System_Diagnostics_ToolHelp", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_System_Com", "Win32_UI_HiDpi", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Direct3D_Fxc", "Win32_Graphics_Dxgi_Common", "Foundation", "Graphics", "Graphics_Capture", "Graphics_DirectX", "Graphics_DirectX_Direct3D11", "Win32_System_WinRT", "Win32_System_WinRT_Graphics_Capture", "Win32_System_WinRT_Direct3D11", "Win32_UI_WindowsAndMessaging", "Win32_UI_Magnification", "Win32_Graphics_Dwm", "Win32_System_LibraryLoader", "Foundation_Metadata"] }
+
+
+# Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "abort"
+strip = true

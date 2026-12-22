@@ -1,0 +1,9 @@
+{
+  "type": "game",
+  "title": { "*": "Alpha Quest" },
+  "game": {
+    "title": { "*": "Alpha Quest" },
+    "visible_in_library": true,
+    "vertical_cover": { "url_format": "https://images.gog-statics.com/aaa{formatter}.{ext}" }
+  }
+}

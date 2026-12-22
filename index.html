@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="/src/styles/tokens.css" />
+    <link rel="stylesheet" href="/src/styles/app.css" />
+    <title>WGL</title>
+    <script type="module" src="/src/main.ts" defer></script>
+  </head>
+
+  <body>
+    <header class="titlebar">
+      <div class="drag" data-tauri-drag-region>
+        <button class="tb-btn" id="back" title="Back"><i class="icon">&#xE72B;</i></button>
+        <button class="tb-btn" id="forward" title="Forward"><i class="icon">&#xE72A;</i></button>
+        <label class="search title-search">
+          <input id="search" type="text" placeholder="Search your games" aria-label="Search your games" />
+          <i class="icon">&#xE721;</i>
+        </label>
+      </div>
+      <div class="caption">
+        <button id="win-min" title="Minimize"><i class="icon">&#xE921;</i></button>
+        <button id="win-close" class="close" title="Close"><i class="icon">&#xE8BB;</i></button>
+      </div>
+    </header>
+
+    <div class="shell" id="shell">
+      <nav class="nav">
+        <a class="nav-item" data-page="library" title="Library"><i class="icon">&#xE8F1;</i><span class="label">Library</span></a>
+        <a class="nav-item" data-page="downloads" title="Downloads"><span class="icon dl-icon"><i class="icon dl-arrow">&#xE896;</i></span><span class="label">Downloads</span><span class="badge" id="downloads-badge"></span></a>
+        <a class="nav-item" data-page="performance" title="Performance"><i class="icon">&#xE9D9;</i><span class="label">Performance</span></a>
+        <a class="nav-item" data-page="framegen" title="Frame Modifications"><i class="icon">&#xE945;</i><span class="label">Frame Modifications</span></a>
+        <div class="nav-sep" role="separator"></div>
+        <a class="nav-item" data-page="accounts" title="Accounts"><i class="icon">&#xE77B;</i><span class="label">Accounts</span></a>
+        <div class="nav-spacer"></div>
+        <div class="nav-sep" role="separator"></div>
+        <a class="nav-item" data-page="settings" title="Settings"><i class="icon">&#xE713;</i><span class="label">Settings</span></a>
+      </nav>
+      <main class="content" id="content"></main>
+    </div>
+  </body>
+</html>

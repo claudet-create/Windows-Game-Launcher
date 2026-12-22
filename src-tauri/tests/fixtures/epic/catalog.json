@@ -1,0 +1,35 @@
+{
+  "cat-hades": {
+    "id": "cat-hades", "namespace": "ns-hades", "title": "Hades",
+    "keyImages": [
+      {"type": "DieselGameBox", "url": "https://cdn1.epicgames.com/hades-wide.jpg"},
+      {"type": "DieselGameBoxTall", "url": "https://cdn1.epicgames.com/hades-tall.jpg"},
+      {"type": "Thumbnail", "url": "https://cdn1.epicgames.com/hades-thumb.jpg"}
+    ],
+    "categories": [{"path": "games"}, {"path": "applications"}],
+    "customAttributes": {"CanRunOffline": {"type": "STRING", "value": "true"}}
+  },
+  "cat-hades-dlc": {
+    "id": "cat-hades-dlc", "namespace": "ns-hades", "title": "Hades Soundtrack",
+    "keyImages": [],
+    "categories": [{"path": "addons"}],
+    "mainGameItem": {"id": "cat-hades", "namespace": "ns-hades"}
+  },
+  "cat-mod": {
+    "id": "cat-mod", "namespace": "ns-mod", "title": "Some Mod",
+    "keyImages": [],
+    "categories": [{"path": "mods"}]
+  },
+  "cat-acv": {
+    "id": "cat-acv", "namespace": "ns-acv", "title": "Assassin's Creed Valhalla",
+    "keyImages": [{"type": "DieselGameBoxTall", "url": "https://cdn1.epicgames.com/acv-tall.jpg"}],
+    "categories": [{"path": "games"}],
+    "customAttributes": {"ThirdPartyManagedApp": {"type": "STRING", "value": "UbisoftConnect"}, "partnerLinkType": {"type": "STRING", "value": "ubisoft"}}
+  },
+  "cat-ea": {
+    "id": "cat-ea", "namespace": "ns-ea", "title": "An EA Game",
+    "keyImages": [{"type": "Thumbnail", "url": "https://cdn1.epicgames.com/ea-thumb.jpg"}],
+    "categories": [{"path": "games"}],
+    "customAttributes": {"ThirdPartyManagedProvider": {"type": "STRING", "value": "The EA App"}}
+  }
+}

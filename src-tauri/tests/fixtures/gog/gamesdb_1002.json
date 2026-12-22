@@ -1,0 +1,9 @@
+{
+  "type": "dlc",
+  "title": { "*": "Alpha Quest - Bonus Pack" },
+  "game": {
+    "title": { "*": "Alpha Quest - Bonus Pack" },
+    "visible_in_library": true,
+    "vertical_cover": { "url_format": "https://images.gog-statics.com/bbb{formatter}.{ext}" }
+  }
+}

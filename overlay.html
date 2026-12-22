@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>WGL overlay</title>
+    <style>
+      html, body { margin: 0; background: transparent; overflow: hidden; user-select: none; cursor: default; }
+      body { display: flex; height: 100vh; align-items: flex-start; }
+      body[data-corner$="right"] { justify-content: flex-end; }
+      body[data-corner^="bottom"] { align-items: flex-end; }
+      #panel {
+        display: inline-grid; grid-template-columns: auto auto; column-gap: 12px; row-gap: 1px;
+        padding: 7px 11px; border-radius: 8px;
+        background: rgba(16, 16, 16, 0.62);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+        font-size: 13px; line-height: 18px;
+        color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+        font-variant-numeric: tabular-nums;
+        transition: opacity 0.2s ease;
+      }
+      #panel:empty { opacity: 0; }
+      .k { color: rgba(255, 255, 255, 0.72); }
+      .v { font-weight: 600; white-space: pre; }
+    </style>
+    <script type="module" src="/src/overlay.ts"></script>
+  </head>
+  <body>
+    <div id="panel"></div>
+  </body>
+</html>

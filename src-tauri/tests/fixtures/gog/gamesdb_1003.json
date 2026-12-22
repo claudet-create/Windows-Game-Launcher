@@ -1,0 +1,9 @@
+{
+  "type": "game",
+  "title": { "*": "Hidden Thing" },
+  "game": {
+    "title": { "*": "Hidden Thing" },
+    "visible_in_library": false,
+    "vertical_cover": { "url_format": "https://images.gog-statics.com/ccc{formatter}.{ext}" }
+  }
+}

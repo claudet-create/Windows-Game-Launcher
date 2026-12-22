@@ -1,0 +1,8 @@
+[
+  {"appName": "Fortnite_Hades", "labelName": "Live-Windows", "buildVersion": "1.38290.1", "catalogItemId": "cat-hades", "namespace": "ns-hades", "assetId": "Fortnite_Hades", "metadata": {}},
+  {"appName": "HadesDLC", "labelName": "Live-Windows", "buildVersion": "1.0", "catalogItemId": "cat-hades-dlc", "namespace": "ns-hades", "assetId": "HadesDLC"},
+  {"appName": "SomeMod", "labelName": "Live-Windows", "buildVersion": "1.0", "catalogItemId": "cat-mod", "namespace": "ns-mod", "assetId": "SomeMod"},
+  {"appName": "AC_Valhalla", "labelName": "Live-Windows", "buildVersion": "1.7.0", "catalogItemId": "cat-acv", "namespace": "ns-acv", "assetId": "AC_Valhalla"},
+  {"appName": "EA_Game", "labelName": "Live-Windows", "buildVersion": "2.0", "catalogItemId": "cat-ea", "namespace": "ns-ea", "assetId": "EA_Game"},
+  {"appName": "UE_5.4", "labelName": "Live-Windows", "buildVersion": "5.4.0", "catalogItemId": "cat-ue", "namespace": "ue", "assetId": "UE_5.4"}
+]

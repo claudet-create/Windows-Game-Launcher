@@ -1,0 +1,11 @@
+target/
+node_modules/
+dist/
+/release/
+dist-ssr/
+*.local
+*.log
+.superpowers/
+.vscode/*
+!.vscode/extensions.json
+.idea

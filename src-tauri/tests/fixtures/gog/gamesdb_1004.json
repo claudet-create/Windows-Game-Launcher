@@ -1,0 +1,7 @@
+{
+  "type": "game",
+  "game": {
+    "title": { "*": "Beta Racer" },
+    "visible_in_library": true
+  }
+}
