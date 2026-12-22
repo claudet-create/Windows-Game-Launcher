@@ -9,6 +9,8 @@ use std::sync::LazyLock;
 
 use regex::Regex;
 use serde::Serialize;
+use windows::core::{w, PCWSTR};
+use windows::Win32::System::Registry::{RegGetValueW, HKEY_LOCAL_MACHINE, RRF_RT_REG_DWORD};
 
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Need {
@@ -26,6 +28,8 @@ pub struct Pc {
     programs: PathBuf,
     programs_32: PathBuf,
     path: Vec<PathBuf>,
+    /// The 64-bit Visual C++ 2015 or newer that is installed, as (14, 44).
+    visual_c: Option<(u32, u32)>,
 }
 
 impl Pc {
@@ -36,6 +40,7 @@ impl Pc {
             programs: dir("ProgramFiles")?,
             programs_32: dir("ProgramFiles(x86)")?,
             path: std::env::split_paths(&std::env::var_os("PATH")?).collect(),
+            visual_c: installed(w!("Major")).zip(installed(w!("Minor"))),
         })
     }
 
@@ -60,6 +65,15 @@ impl Pc {
         let shared = if wide { &self.programs } else { &self.programs_32 }.join("dotnet/shared").join(framework);
         entries(&shared).any(|(name, _)| version(&name).is_some_and(|(a, b)| a == major && b >= minor))
     }
+}
+
+/// A number the 64-bit Visual C++ wrote down when it was installed.
+fn installed(name: PCWSTR) -> Option<u32> {
+    let (mut number, mut size) = (0u32, 4u32);
+    let key = w!(r"SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64");
+    // SAFETY: `number` is the four bytes `size` says, and only a four-byte value is accepted.
+    unsafe { RegGetValueW(HKEY_LOCAL_MACHINE, key, name, RRF_RT_REG_DWORD, None, Some((&raw mut number).cast()), Some(&mut size)) }.ok().ok()?;
+    Some(number)
 }
 
 /// A folder's names in lower case, and their paths.
@@ -98,6 +112,7 @@ fn redistributable(dll: &str, wide: bool) -> Option<(String, &'static str)> {
         return Some(("DirectX End-User Runtime".into(), "https://www.microsoft.com/download/details.aspx?id=35"));
     }
     Some(match dll {
+        "gameinputredist.dll" => ("Game Input".into(), "https://github.com/microsoftconnect/GameInput/releases"),
         "openal32.dll" => ("OpenAL".into(), "https://www.openal.org/downloads/"),
         "physxloader.dll" | "physxloader64.dll" => ("NVIDIA PhysX".into(), "https://www.nvidia.com/en-us/drivers/physx/physx-9-19-0218-driver/"),
         "mf.dll" | "mfplat.dll" | "mfreadwrite.dll" => ("Media Feature Pack".into(), "https://support.microsoft.com/topic/media-feature-pack-list-for-windows-n-editions-c1c6fffa-d052-8338-7a79-a4bb980a700a"),
@@ -113,6 +128,10 @@ struct Program {
     imports: Vec<String>,
     /// The .NET version it was made for ("v4.0.30319"), if it is a .NET program.
     clr: Option<String>,
+    /// The Visual C++ it was made with, as (14, 50).
+    made_with: (u32, u32),
+    /// It has the mark Unreal gives the starter of a game that uses Game Input.
+    game_input: bool,
 }
 
 impl Program {
@@ -156,7 +175,14 @@ impl Program {
             }
         }
         let clr = table(14).and_then(place).and_then(|h| number(h + 8, 4)).and_then(place).filter(|m| bytes(*m, 4).is_some_and(|b| b == b"BSJB")).and_then(|m| text(m + 16));
-        Some(Program { wide, imports, clr })
+        let made_with = (number(optional + 2, 1)? as u32, number(optional + 3, 1)? as u32);
+        let inside = |root: u64, folder: u64, id: u64| {
+            let count = number(folder + 12, 2)? + number(folder + 14, 2)?;
+            let found = (0..count.min(1000)).map(|i| folder + 16 + i * 8).find(|e| number(*e, 4) == Some(id))?;
+            Some(root + (number(found + 4, 4)? & 0x7fff_ffff))
+        };
+        let game_input = table(2).and_then(place).and_then(|root| inside(root, inside(root, root, 10)?, 206)).is_some();
+        Some(Program { wide, imports, clr, made_with, game_input })
     }
 }
 
@@ -225,6 +251,29 @@ pub fn look(program: &Path, folder: &Path, pc: &Pc) -> Option<Vec<Need>> {
             if clr.starts_with("v4") && !inside.contains("microsoft.xna.framework.dll") && std::fs::read(&path).is_ok_and(|b| b.windows(xna.len()).any(|w| w == xna)) {
                 let has = pc.windows.join("Microsoft.NET/assembly/GAC_32/Microsoft.Xna.Framework").is_dir();
                 note("XNA Framework 4.0".into(), Some("https://www.microsoft.com/download/details.aspx?id=20914".into()), !has, &file);
+            }
+        }
+        // Unreal's small starter checks these itself, and won't start the game without them.
+        // shortcut: the first two numbers of the version, all four if a starter ever refuses one WGL accepts
+        if path == program && p.wide && path.metadata().is_ok_and(|m| m.len() < 16 << 20) {
+            let own = std::fs::read(&path).unwrap_or_default();
+            let says = |text: &str| {
+                let text: Vec<u8> = text.encode_utf16().flat_map(u16::to_le_bytes).collect();
+                own.windows(text.len()).any(|w| w == text)
+            };
+            if says(r"\VC\Runtimes\x64") && !inside.contains("msvcp140_2.dll") {
+                let (name, link) = redistributable("msvcp140_2.dll", true).expect("a Visual C++ file");
+                match pc.visual_c {
+                    Some(has) if has < p.made_with => {
+                        let (a, b) = p.made_with;
+                        note(format!("Visual C++ {a}.{b} or newer (64-bit)"), Some(link.into()), true, &format!("this PC has {}.{}", has.0, has.1));
+                    }
+                    has => note(name, Some(link.into()), has.is_none(), "msvcp140_2.dll"),
+                }
+            }
+            if p.game_input && says("GameInputRedist.msi") {
+                let (name, link) = redistributable("gameinputredist.dll", true).expect("Game Input's file");
+                note(name, Some(link.into()), !pc.has("gameinputredist.dll", true), "gameinputredist.dll");
             }
         }
         for (framework, major, minor) in dotnet(&path.with_extension("runtimeconfig.json")) {
@@ -308,7 +357,7 @@ mod tests {
         fn new() -> Rig {
             let tmp = tempfile::tempdir().unwrap();
             let at = |p: &str| tmp.path().join(p);
-            let pc = Pc { windows: at("win"), programs: at("pf"), programs_32: at("pf86"), path: vec![at("path")] };
+            let pc = Pc { windows: at("win"), programs: at("pf"), programs_32: at("pf86"), path: vec![at("path")], visual_c: None };
             Rig { tmp, pc }
         }
         fn put(&self, path: &str, bytes: impl AsRef<[u8]>) -> &Self {
@@ -358,6 +407,57 @@ mod tests {
         let r = Rig::new();
         r.put("game/game.exe", exe(true, &[], None)).put("game/G/Binaries/Win64/G-Win64-Shipping.exe", exe(true, &["xinput1_3.dll"], None));
         assert_eq!(r.look(), ["!DirectX End-User Runtime"]);
+    }
+
+    /// Unreal's small starter, made with Visual C++ 14.50. `asks` is the number it keeps when the game uses Game Input.
+    fn starter(asks: u32) -> Vec<u8> {
+        let mut b = exe(true, &[], None);
+        let optional = 0x80 + 24;
+        b[optional + 2..optional + 4].copy_from_slice(&[14, 50]);
+        // The program's data: kind 10, with `asks` in it.
+        b[optional + 112 + 16..optional + 112 + 20].copy_from_slice(&(0x1000u32 + 20).to_le_bytes());
+        for (id, next) in [(10, 0x8000_0018u32), (asks, 0x30)] {
+            b.extend([0; 14]);
+            b.extend(1u16.to_le_bytes());
+            b.extend((id as u32).to_le_bytes());
+            b.extend(next.to_le_bytes());
+        }
+        let size = 20 + 48u32;
+        let section = optional + 112 + 128;
+        b[section + 8..section + 12].copy_from_slice(&size.to_le_bytes());
+        b[section + 16..section + 20].copy_from_slice(&size.to_le_bytes());
+        b.extend([r"SOFTWARE\Microsoft\VisualStudio\14.0\VC\Runtimes\x64", "GameInputRedist.msi"].concat().encode_utf16().flat_map(u16::to_le_bytes));
+        b
+    }
+
+    #[test]
+    fn an_unreal_starter_wants_visual_c_as_new_as_itself() {
+        let mut r = Rig::new();
+        r.put("game/game.exe", starter(201)).put("win/System32/vcruntime140.dll", "");
+        r.put("game/G/Binaries/Win64/G-Win64-Shipping.exe", exe(true, &["vcruntime140.dll"], None));
+        r.pc.visual_c = Some((14, 44));
+        assert_eq!(r.look(), ["!Visual C++ 14.50 or newer (64-bit)", "Visual C++ 2015–2022 (64-bit)"]);
+        r.pc.visual_c = None;
+        assert_eq!(r.look(), ["!Visual C++ 2015–2022 (64-bit)"]);
+        for new_enough in [(14, 50), (14, 52), (15, 0)] {
+            r.pc.visual_c = Some(new_enough);
+            assert_eq!(r.look(), ["Visual C++ 2015–2022 (64-bit)"]);
+        }
+        r.pc.visual_c = Some((14, 44));
+        r.put("game/G/Binaries/Win64/msvcp140_2.dll", "");
+        assert_eq!(r.look(), ["Visual C++ 2015–2022 (64-bit)"], "the game brings its own");
+    }
+
+    #[test]
+    fn game_input_is_only_needed_by_a_game_that_says_so() {
+        let mut r = Rig::new();
+        r.pc.visual_c = Some((14, 50));
+        r.put("game/game.exe", starter(201));
+        assert_eq!(r.look(), ["Visual C++ 2015–2022 (64-bit)"]);
+        r.put("game/game.exe", starter(206));
+        assert_eq!(r.look(), ["!Game Input", "Visual C++ 2015–2022 (64-bit)"]);
+        r.put("win/System32/gameinputredist.dll", "");
+        assert_eq!(r.look(), ["Visual C++ 2015–2022 (64-bit)", "Game Input"]);
     }
 
     #[test]
@@ -414,12 +514,14 @@ mod tests {
         }
     }
 
-    /// `WGL_GAME` is a real game's program and `WGL_FOLDER` its folder.
+    /// `WGL_GAME` is a real game's program and `WGL_FOLDER` its folder. `WGL_VISUAL_C` ("14.44") pretends that one is installed.
     #[test]
     #[ignore]
     fn a_real_game() {
         let at = |n| PathBuf::from(std::env::var(n).unwrap());
         let start = std::time::Instant::now();
-        println!("{:#?} in {:?}", look(&at("WGL_GAME"), &at("WGL_FOLDER"), &Pc::from_windows().unwrap()), start.elapsed());
+        let mut pc = Pc::from_windows().unwrap();
+        pc.visual_c = std::env::var("WGL_VISUAL_C").ok().and_then(|v| version(&v)).or(pc.visual_c);
+        println!("{:#?} in {:?}", look(&at("WGL_GAME"), &at("WGL_FOLDER"), &pc), start.elapsed());
     }
 }
