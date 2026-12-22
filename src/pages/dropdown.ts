@@ -1,5 +1,5 @@
 import { moveIndex } from "../dropdownKeys";
-import { h, icon } from "./page";
+import { h, icon, leave } from "./page";
 
 let openClose: (() => void) | null = null;
 
@@ -48,7 +48,7 @@ export function dropdown(
     btn.classList.add("open");
 
     const close = () => {
-      list.remove();
+      leave(list, [{}, { opacity: 0, translate: "0 -6px" }]);
       btn.setAttribute("aria-expanded", "false");
       btn.classList.remove("open");
       document.removeEventListener("mousedown", outside, true);

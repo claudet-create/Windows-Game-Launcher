@@ -5,7 +5,7 @@ import { cardAction } from "../cardAction";
 import { upscales } from "../framegenView";
 import { formatBytes } from "../format";
 import { navigate } from "../router";
-import { artImg, button, card, dblButton, dialog, errText, h, icon, ICONS, slide, toast, toggleSwitch, type PageRender } from "./page";
+import { animate, artImg, button, card, dblButton, dialog, errText, FADE, h, icon, ICONS, POP, slide, swap, toast, toggleSwitch, type PageRender } from "./page";
 import { dropdown } from "./dropdown";
 import { GENERATION, isFull, LIGHT } from "./framegen";
 import { startInstall } from "./install";
@@ -72,16 +72,22 @@ export const renderGameDetail: PageRender = (el, route) => {
               : action === "queued"
                 ? busy(job?.state === "active" ? "Downloading…" : "Queued")
                 : null;
+    if (mainButton && shown && shown !== action) animate(mainButton, POP);
+    shown = action;
+    const words = descriptions.get(key);
+    const aboutEl = words ? aboutBlock(words, about) : null;
+    if (aboutEl && !about.shown) animate(aboutEl, FADE, 300);
+    about.shown = !!words;
     const hero = h(
       "div",
-      { class: "hero" },
+      { class: "hero", "data-key": "hero" },
       artImg(g.art_url, "hero-art"),
       h(
         "div",
         { class: "hero-text" },
         h("div", { class: "hero-title" }, g.title),
         h("div", { class: "secondary" }, `${STORE_NAMES[g.key.store]}${running ? " · Running" : inst ? " · Installed" : ""}`),
-        descriptions.get(key) ? aboutBlock(descriptions.get(key)!, about) : null,
+        aboutEl,
         h(
           "div",
           { class: "hero-actions" },
@@ -180,7 +186,7 @@ export const renderGameDetail: PageRender = (el, route) => {
         await api.gameFramegenSet(key, next);
         frames = next;
         nvidia = await api.gameNvidia(key).catch(() => null);
-        draw(d);
+        if (!("focus" in change)) draw(d); // nothing else follows it, and drawing would cut its switch short
         toast(`${what} for ${g.title}: ${choice}${running ? " (from the next start)" : ""}`);
       });
       const pick = (what: string, options: [string, string][], value: string, change: (v: string) => Partial<GameFramegen>) =>
@@ -329,7 +335,8 @@ export const renderGameDetail: PageRender = (el, route) => {
     }
 
     const section = (name: string, rows: HTMLElement[]) => (rows.length > 0 ? [h("div", { class: "section-title" }, name), ...rows] : []);
-    body.replaceChildren(
+    swap(
+      body,
       hero,
       ...notes,
       ...section("Playing", playing),
@@ -340,7 +347,8 @@ export const renderGameDetail: PageRender = (el, route) => {
     );
   }
 
-  const about = { open: false };
+  const about = { open: false, shown: false };
+  let shown = ""; // what the main button did when last drawn
   let accounts: AccountInfo[] = [];
   let display: { modes: string[]; current: string | null } | null = null;
   let resolution: string | null = null;
@@ -388,7 +396,8 @@ export const renderGameDetail: PageRender = (el, route) => {
         if (last) draw(last);
       }).catch(() => {});
     } catch (e) {
-      body.replaceChildren(
+      swap(
+        body,
         card({ icon: icon(ICONS.error, "icon card-icon"), primary: "Couldn't open this game", secondary: errText(e), extraClass: "error", right: [button("Back to Library", () => navigate({ page: "library" }))] }),
       );
     }

@@ -1,6 +1,6 @@
 import { groupAccounts, sectionButtons } from "../accountsView";
 import { api, events, STORE_NAMES, unlistenAll, type AccountInfo, type StoreId } from "../api";
-import { button, card, dialog, errText, h, icon, ICONS, toast, type PageRender } from "./page";
+import { animate, button, card, dialog, errText, FADE, h, icon, ICONS, swap, toast, type PageRender } from "./page";
 
 const STORE_TITLES: Record<StoreId, string> = { ...STORE_NAMES, epic: "Epic Games", amazon: "Amazon Games" };
 
@@ -43,6 +43,7 @@ async function steamSignIn(): Promise<void> {
     events.steamCode((svg) => {
       const img = h("img", { alt: "Steam sign-in code", src: `data:image/svg+xml,${encodeURIComponent(svg)}` });
       code.replaceChildren(img);
+      animate(img, FADE);
     }),
     events.steamClosed(() => done.abort()),
   ]);
@@ -129,7 +130,7 @@ export const renderAccounts: PageRender = (el) => {
       cards.append(card({ icon: icon(ICONS.game, "icon card-icon"), primary: "No accounts linked" }));
     }
     cards.append(...accounts.map(accountCard));
-    return h("div", { class: "store-section" }, head, cards);
+    return h("div", { class: "store-section", "data-key": store }, head, cards);
   }
 
   async function load(): Promise<void> {
@@ -137,7 +138,7 @@ export const renderAccounts: PageRender = (el) => {
       toast(errText(e), true);
       return [] as AccountInfo[];
     });
-    sections.replaceChildren(...groupAccounts(list).map((s) => section(s.store, s.accounts)), morePlatforms());
+    swap(sections, ...groupAccounts(list).map((s) => section(s.store, s.accounts)), morePlatforms());
   }
 
   /** Platforms WGL doesn't link, and what to do instead. */

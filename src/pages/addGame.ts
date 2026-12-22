@@ -2,7 +2,7 @@ import { open } from "@tauri-apps/plugin-dialog";
 import { api, type LocalMatch } from "../api";
 import { sameName } from "../localNames";
 import { navigate } from "../router";
-import { button, dialog, errText, h, toast } from "./page";
+import { button, dialog, errText, h, swap, toast } from "./page";
 
 /** Adds a game that's already on this PC: pick its program, check the name, pick the match. */
 export async function addGame(): Promise<void> {
@@ -27,7 +27,7 @@ export async function addGame(): Promise<void> {
   let asked = 0;
   async function search(): Promise<void> {
     const mine = ++asked;
-    matches.replaceChildren(h("p", { class: "secondary-text" }, "Looking it up…"));
+    swap(matches, h("p", { class: "secondary-text" }, "Looking it up…"));
     let found: LocalMatch[] = [];
     let trouble = "";
     try {
@@ -38,7 +38,7 @@ export async function addGame(): Promise<void> {
     if (mine !== asked) return; // a newer search is on its way
     const none = row(null, "None of these", null);
     const rows = found.map((m) => ({ m, el: row(m.app, m.name, m.image) }));
-    matches.replaceChildren(...(trouble ? [h("p", { class: "warning-text" }, trouble)] : []), ...rows.map((r) => r.el), none);
+    swap(matches, ...(trouble ? [h("p", { class: "warning-text" }, trouble)] : []), ...rows.map((r) => r.el), none);
     const same = rows.find((r) => sameName(r.m.name, name.value));
     pick(same ? same.m.app : null, same ? same.el : none);
   }

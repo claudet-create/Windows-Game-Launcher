@@ -1,6 +1,6 @@
 import { api, type FgMode, type Settings } from "../api";
 import { dropdown } from "./dropdown";
-import { card, errText, h, icon, ICONS, saveSettings, setToggle, toggleSwitch, type PageRender } from "./page";
+import { card, errText, h, icon, ICONS, saveSettings, setToggle, swap, toggleSwitch, type PageRender } from "./page";
 
 const SHARPNESS: [string, string][] = [
   ["0", "Off"],
@@ -33,24 +33,21 @@ let lastMode: FgMode = "dynamic"; // what the switch turns back on
 export const renderFrameGen: PageRender = (el) => {
   const own = h("div", { class: "cards" });
   const tag = (text: string) => h("span", { class: "tag" }, text);
-  el.append(
-    h("h1", {}, "Frame Modifications"),
-    own,
-    h("div", { class: "cards" },
-      h("div", { class: "section-title" }, "Good to know"),
-      card({
-        icon: icon(ICONS.info, "icon card-icon"),
-        primary: "How to use it",
-        secondary:
-          "Run the game in windowed or borderless mode. For more frames per second, set it to a smaller window, like 1280 × 720, and let upscaling fill your screen. In many Unreal Engine games WGL sets that window for you. Switching away from the game hides it. Both add a little input delay. Extra frames pause while a game runs under 20 fps, because they would only slow it down further.",
-      }),
-      card({
-        icon: icon(ICONS.info, "icon card-icon"),
-        primary: "Works with any game",
-        secondary: "Rev11 works on the game's picture, so games don't need to support it and their files aren't changed.",
-      }),
-    ),
-  );
+  el.append(h("h1", {}, "Frame Modifications"), own);
+  const tips = [
+    h("div", { class: "section-title" }, "Good to know"),
+    card({
+      icon: icon(ICONS.info, "icon card-icon"),
+      primary: "How to use it",
+      secondary:
+        "Run the game in windowed or borderless mode. For more frames per second, set it to a smaller window, like 1280 × 720, and let upscaling fill your screen. In many Unreal Engine games WGL sets that window for you. Switching away from the game hides it. Both add a little input delay. Extra frames pause while a game runs under 20 fps, because they would only slow it down further.",
+    }),
+    card({
+      icon: icon(ICONS.info, "icon card-icon"),
+      primary: "Works with any game",
+      secondary: "Rev11 works on the game's picture, so games don't need to support it and their files aren't changed.",
+    }),
+  ];
 
   const upscale = "Fills your screen with the game and sharpens it with AMD FSR.";
   const smoother = "Shows generated frames between the game's real ones, so motion looks smoother.";
@@ -61,7 +58,7 @@ export const renderFrameGen: PageRender = (el) => {
     try {
       [settings, supported, hasNvidia] = await Promise.all([api.settingsGet(), api.framegenSupported(), api.nvidiaSupported()]);
     } catch (e) {
-      own.replaceChildren(h("p", { class: "empty" }, errText(e)));
+      swap(own, h("p", { class: "empty" }, errText(e)), ...tips);
       return;
     }
     const save = (change: Partial<Settings["framegen"]>) => saveSettings((s) => Object.assign(s.framegen, change));
@@ -113,7 +110,8 @@ export const renderFrameGen: PageRender = (el) => {
       void save({ generation: mode });
     }
     const needs = () => tag("Needs a newer Windows");
-    own.replaceChildren(
+    swap(
+      own,
       h("div", { class: "section-title" }, "Rev11: WGL's own"),
       card({
         icon: bolt(),
@@ -142,6 +140,7 @@ export const renderFrameGen: PageRender = (el) => {
         secondary: "While you're in another window, Windows runs the game in its efficiency mode, so it uses less power and leaves more for what you're doing. The game may run slower until you switch back.",
         right: [toggleSwitch(out_of_view, (on) => save({ out_of_view: on }), "Out-of-view savings")],
       }),
+      ...tips,
     );
   })();
 };

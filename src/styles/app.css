@@ -127,9 +127,16 @@ body.solid { background: var(--solid-bg); }
   100% { transform: translateY(6px); opacity: 0; }
 }
 
-/* Pages fade in when you switch to them. */
-.content > * { animation: page-in 0.22s ease both; }
-@keyframes page-in { from { opacity: 0; } to { opacity: 1; } }
+/* Pages rise and fade in when you switch to them. Their cards follow one after the other (`swap` in page.ts). */
+.content > * { animation: page-in 0.3s cubic-bezier(0.1, 0.9, 0.2, 1) backwards; }
+@keyframes page-in { from { opacity: 0; translate: 0 16px; } }
+
+/* Things give a little when pressed. */
+.btn, .hero-play, .nav-item .icon, .tb-btn .icon, .caption .icon, .card.clickable .card-icon, .card.job .card-icon { transition: background-color 0.15s ease, scale 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.4); }
+.btn:active, .dropdown:active { scale: 0.96; }
+.hero-play:hover { scale: 1.05; }
+.hero-play:active, .nav-item:active .icon, .tb-btn:active .icon, .caption button:active .icon { scale: 0.88; }
+.nav-item:hover:not(:active) > .icon, .card.clickable:hover .card-icon, .card.job:hover .card-icon { scale: 1.12; }
 .nav-item .badge {
   position: absolute; top: 2px; right: 2px;
   min-width: 16px; height: 16px; padding: 0 4px;
@@ -187,7 +194,6 @@ body.solid { background: var(--solid-bg); }
   border-radius: var(--radius-control);
 }
 a.btn { display: inline-grid; place-items: center; text-decoration: none; }
-.btn { transition: background-color 0.15s ease; }
 .btn:hover { background: var(--control-bg-hover); }
 .tb-btn, .caption button { transition: background-color 0.15s ease, color 0.15s ease; }
 .breadcrumb a, .link-btn { transition: color 0.15s ease; }
@@ -240,7 +246,7 @@ select option { background: var(--solid-bg); color: var(--text-primary); }
   background: var(--control-bg);
   border: 1px solid var(--control-stroke); border-bottom-color: var(--control-stroke-bottom);
   border-radius: var(--radius-control);
-  transition: background-color 0.15s ease, color 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, scale 0.2s ease;
 }
 .dropdown:hover { background: var(--control-bg-hover); }
 .dropdown:active, .dropdown.open { background: var(--control-bg-hover); color: var(--text-secondary); }
@@ -279,7 +285,14 @@ select option { background: var(--solid-bg); color: var(--text-primary); }
 }
 
 .progress { height: 3px; border-radius: 2px; background: var(--progress-track); overflow: hidden; margin-top: 8px; }
-.progress > div { height: 100%; background: var(--accent-fill); border-radius: 2px; transition: width 0.25s linear; }
+.progress > div { position: relative; overflow: hidden; height: 100%; background: var(--accent-fill); border-radius: 2px; transition: width 0.25s linear; }
+/* A light runs along the bar while it downloads. */
+.card.active .progress > div::after {
+  content: ""; position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  animation: shine 1.8s ease-in-out infinite;
+}
+@keyframes shine { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
 .progress.paused > div { background: #9d5d00; }
 
 .tag {
@@ -322,9 +335,12 @@ select option { background: var(--solid-bg); color: var(--text-primary); }
 .tile {
   background: var(--card-bg); border: 1px solid var(--card-stroke); border-radius: var(--radius-card);
   padding: 8px; display: flex; flex-direction: column; gap: 4px; min-width: 0;
-  transition: background-color 0.2s ease, border-color 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, scale 0.2s cubic-bezier(0.2, 0.9, 0.3, 1.4);
 }
 .tile:hover { background: var(--card-bg-hover); }
+.tile:active { scale: 0.98; }
+.tile .cover { transition: scale 0.3s cubic-bezier(0.2, 0.9, 0.3, 1); }
+.tile:hover .cover { scale: 1.04; }
 .tile:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 
 /* Games that aren't installed are faded. */
@@ -351,7 +367,6 @@ select option { background: var(--solid-bg); color: var(--text-primary); }
   display: inline-grid; place-items: center;
   border: 1px solid transparent; border-radius: var(--radius-card);
   color: var(--on-accent); background: var(--accent-fill);
-  transition: background-color 0.15s ease;
 }
 .hero-play .icon { font-size: 20px; }
 .hero-play:hover { background: var(--accent-fill-hover); }
@@ -405,6 +420,7 @@ select option { background: var(--solid-bg); color: var(--text-primary); }
   animation: spin 0.8s linear infinite;
 }
 @keyframes spin { to { transform: rotate(360deg); } }
+.spinning { animation: spin 0.8s linear infinite; }
 
 .store-section { margin-bottom: 20px; }
 .store-section > .section-title { margin-top: 8px; display: flex; gap: 8px; align-items: baseline; }
@@ -468,4 +484,4 @@ input.wide { width: 100%; }
 .match img, .match-none { width: 92px; height: 35px; object-fit: cover; border-radius: 3px; background: var(--control-bg); }
 
 /* Settings → Animations off. Things that show something is happening keep moving. */
-.still *:not(.spinner, .dl-arrow, .running-badge), .still *::before, .still *::after { animation-duration: 0s !important; animation-delay: 0s !important; transition-duration: 0s !important; }
+.still *:not(.spinner, .spinning, .dl-arrow, .running-badge), .still *::before, .still *::after { animation-duration: 0s !important; animation-delay: 0s !important; transition-duration: 0s !important; }

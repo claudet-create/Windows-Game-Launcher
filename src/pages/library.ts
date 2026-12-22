@@ -2,7 +2,7 @@ import { api, events, keyStr, STORE_NAMES, storeErrorText, unlistenAll, type Acc
 import { shownLibraryErrors } from "../accountsView";
 import { formatBytes } from "../format";
 import { navigate } from "../router";
-import { artImg, button, card, h, icon, iconButton, ICONS, toast, type PageRender } from "./page";
+import { animate, artImg, button, card, h, icon, iconButton, ICONS, POP, swap, toast, type PageRender } from "./page";
 import { startInstall } from "./install";
 import { addGame } from "./addGame";
 import { accountFilterOptions, filterByAccount, groupByStore, ownerLabel } from "../libraryView";
@@ -31,6 +31,8 @@ function statusText(e: LibraryEntry, job: JobView | undefined): string {
 
 export const renderLibrary: PageRender = (el) => {
   let entries: LibraryEntry[] = [];
+  let loaded = false;
+  let marked = new Set<string>(); // games with a "Running" or "Starting…" mark, which pops up once
   let jobs = new Map<string, JobView>();
   let accounts: AccountInfo[] = [];
   const accountSlot = h("span", { class: "account-filter" });
@@ -77,7 +79,9 @@ export const renderLibrary: PageRender = (el) => {
   }
 
   function draw(): void {
-    errorsEl.replaceChildren(
+    if (!loaded) return;
+    swap(
+      errorsEl,
       ...shownLibraryErrors(lastErrors)
         .map((r) => {
           const err = (r.result as { Err: unknown }).Err as Parameters<typeof storeErrorText>[0];
@@ -98,7 +102,8 @@ export const renderLibrary: PageRender = (el) => {
     const list = visible();
     listEl.className = "";
     if (entries.length === 0) {
-      listEl.replaceChildren(
+      swap(
+        listEl,
         card({
           icon: icon(ICONS.person, "icon card-icon"),
           primary: "Link an account to see your games",
@@ -109,7 +114,7 @@ export const renderLibrary: PageRender = (el) => {
       return;
     }
     if (list.length === 0) {
-      listEl.replaceChildren(h("p", { class: "empty" }, "No games match."));
+      swap(listEl, h("p", { class: "empty" }, "No games match."));
       return;
     }
     const item = (e: LibraryEntry): HTMLElement => {
@@ -125,6 +130,7 @@ export const renderLibrary: PageRender = (el) => {
       const tile = h(
         "div",
         {
+          "data-key": key,
           class: `tile${faded}${isRunning ? " running" : ""}`,
           tabindex: "0",
           title: e.installed ? `${e.game.title} (double-click to ${isRunning ? "stop" : "play"})` : `${e.game.title} (not installed)`,
@@ -133,7 +139,7 @@ export const renderLibrary: PageRender = (el) => {
           "div",
           { class: "cover-wrap" },
           artImg(e.game.art_url, "cover"),
-          isRunning ? h("span", { class: "running-badge" }, "Running") : isStarting ? h("span", { class: "running-badge" }, "Starting…") : null,
+          isRunning || isStarting ? h("span", { class: "running-badge" }, isRunning ? "Running" : "Starting…") : null,
         ),
         h("div", { class: "tile-title" }, e.game.title),
         h("div", { class: "tile-sub" }, sub),
@@ -144,16 +150,22 @@ export const renderLibrary: PageRender = (el) => {
       tile.addEventListener("keydown", (ev) => opensTile(ev.key, ev.target, tile) && open());
       return tile;
     };
-    listEl.replaceChildren(
+    swap(
+      listEl,
       ...groupByStore(list).map((g) =>
         h(
           "section",
-          { class: "store-section" },
-          h("div", { class: "section-title" }, STORE_NAMES[g.store], h("span", { class: "count" }, `${g.entries.length} ${g.entries.length === 1 ? "game" : "games"}`)),
+          { class: "store-section", "data-key": g.store },
+          h("div", { class: "section-title", "data-key": "" }, STORE_NAMES[g.store], h("span", { class: "count" }, `${g.entries.length} ${g.entries.length === 1 ? "game" : "games"}`)),
           h("div", { class: "grid" }, ...g.entries.map(item)),
         ),
       ),
     );
+    const now = new Set([...running, ...starting]);
+    for (const tile of listEl.querySelectorAll<HTMLElement>(".tile")) {
+      if (now.has(tile.dataset.key!) && !marked.has(tile.dataset.key!)) animate(tile.querySelector<HTMLElement>(".running-badge")!, POP);
+    }
+    marked = now;
   }
 
   /** Rebuilds the account filter; it only exists while some store has several linked accounts. */
@@ -176,16 +188,19 @@ export const renderLibrary: PageRender = (el) => {
     jobs = new Map((await api.downloadsList()).map((j) => [keyStr(j.game), j]));
     running.clear();
     for (const k of await api.gamesRunning()) running.add(k);
+    loaded = true;
     draw();
   }
 
   async function refresh(): Promise<void> {
     refreshBtn.disabled = true;
+    refreshBtn.firstElementChild!.classList.add("spinning");
     try {
       lastErrors = await api.libraryRefresh();
       await load();
     } finally {
       refreshBtn.disabled = false;
+      refreshBtn.firstElementChild!.classList.remove("spinning");
     }
   }
 

@@ -2,7 +2,7 @@ import { version } from "../../package.json";
 import { open } from "@tauri-apps/plugin-dialog";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { api, type CoverSize, type Settings, type Theme } from "../api";
-import { button, card, errText, h, icon, ICONS, saveSettings, toast, toggleSwitch, type PageRender } from "./page";
+import { button, card, errText, h, icon, ICONS, saveSettings, swap, toast, toggleSwitch, type PageRender } from "./page";
 import { dropdown } from "./dropdown";
 import { setSmoothScroll } from "../smoothScroll";
 
@@ -69,7 +69,8 @@ export const renderSettings: PageRender = (el) => {
       change((s) => (s.bandwidth_limit_kbps = v > 0 ? v : null));
     });
 
-    list.replaceChildren(
+    swap(
+      list,
       section("Games"),
       onOff(ICONS.game, "notice_games", "Notice games started without WGL", "Installed games show as running however you started them, so the performance panel and Frame Modifications work in them too"),
       onOff(ICONS.play, "minimize_on_play", "Minimise WGL when a game starts", "Only for games you start from WGL"),
@@ -100,7 +101,7 @@ export const renderSettings: PageRender = (el) => {
         }, "Theme"),
       ),
       row(ICONS.grid, "Cover size", "How big games are in the Library", dropdown([["small", "Small"], ["medium", "Medium"], ["large", "Large"]], s.cover_size, (v) => change((s) => (s.cover_size = v as CoverSize)), "Cover size")),
-      onOff(ICONS.sync, "animations", "Animations", "Switches slide, and pages and text fade or unfold"),
+      onOff(ICONS.sync, "animations", "Animations", "Pages, cards, buttons and messages move and fade"),
       onOff(ICONS.list, "smooth_scrolling", "Smooth scrolling", "The mouse wheel glides through pages instead of jumping"),
       section("Storage"),
       row(ICONS.delete, "Clear art cache", "Deletes saved game artwork. It downloads again when needed.", button("Clear", () => api.artClearCache().then(() => toast("Art cache cleared")).catch((e) => toast(errText(e), true)))),

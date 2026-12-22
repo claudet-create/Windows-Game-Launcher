@@ -2,7 +2,7 @@ import { api, events, unlistenAll, type Corner, type PerfSnapshot, type Settings
 import { dropdown } from "./dropdown";
 import { formatBytes, formatSpeed } from "../format";
 import { OVERLAY_ITEMS, pctText, pushHistory, sparkLine, sparkPath, tempText } from "../perfView";
-import { card, errText, h, icon, ICONS, saveSettings, toggleSwitch, type PageRender } from "./page";
+import { card, errText, h, icon, ICONS, saveSettings, swap, toggleSwitch, type PageRender } from "./page";
 
 const SLOTS = 60; // one minute of history at one reading a second
 const W = 300;
@@ -58,7 +58,9 @@ export const renderPerformance: PageRender = (el) => {
   // Network has no fixed top, so its graph scales to the busiest second shown.
   let netPeak = 1024 * 1024;
   const overlaySection = h("div", { class: "cards perf-overlay" });
-  el.append(h("h1", {}, "Performance"), h("div", { class: "perf-grid" }, cpu.el, gpu.el, mem.el, disk.el, net.el), overlaySection);
+  const grid = h("div", { class: "perf-grid" });
+  el.append(h("h1", {}, "Performance"), grid, overlaySection);
+  swap(grid, cpu.el, gpu.el, mem.el, disk.el, net.el);
 
   /** "In-game overlay": on/off, then a switch per reading. Saved straight away. */
   async function drawOverlaySettings(): Promise<void> {
@@ -71,7 +73,8 @@ export const renderPerformance: PageRender = (el) => {
     }
     const save = (change: Partial<Settings["overlay"]>) => saveSettings((s) => Object.assign(s.overlay, change));
     const items = new Set(settings.overlay.items);
-    overlaySection.replaceChildren(
+    swap(
+      overlaySection,
       h("div", { class: "section-title" }, "In-game overlay"),
       card({
         icon: icon(ICONS.speed, "icon card-icon"),

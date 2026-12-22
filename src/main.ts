@@ -3,7 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { currentRoute, navigate, onRouteChange, startRouter, type Page, type Route } from "./router";
 import { NavHistory } from "./navHistory";
 import { stopScroll, wireSmoothScroll } from "./smoothScroll";
-import { toast, type PageRender } from "./pages/page";
+import { animate, POP, toast, type PageRender } from "./pages/page";
 import { renderLibrary } from "./pages/library";
 import { renderDownloads } from "./pages/downloads";
 import { renderAccounts } from "./pages/accounts";
@@ -82,7 +82,9 @@ async function wireBadge(): Promise<void> {
   const draw = () => {
     const all = [...jobs.values()];
     const n = all.filter((j) => j.state === "active" || j.state === "queued").length;
-    badge.textContent = n > 0 ? String(n) : "";
+    const count = n > 0 ? String(n) : "";
+    if (count !== badge.textContent) animate(badge, POP);
+    badge.textContent = count;
     navItem.classList.toggle("downloading", all.some((j) => j.state === "active"));
   };
   const reload = async () => {
