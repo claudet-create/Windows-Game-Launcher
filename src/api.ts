@@ -151,16 +151,12 @@ export const api = {
   gameAdminSet: (game: string, on: boolean) => invoke<void>("game_admin_set", { game, on }),
   gameFramegenGet: (game: string) => invoke<GameFramegen>("game_framegen_get", { game }),
   gameFramegenSet: (game: string, choice: GameFramegen) => invoke<void>("game_framegen_set", { game, choice }),
-  /** NVIDIA's frame generation for a game: its own DLSS, Smooth Motion from the driver, or neither. */
-  gameNvidia: (game: string) => invoke<"dlss" | "smooth" | null>("game_nvidia", { game }),
   /** Missing first; null when WGL can't tell. */
   gameNeeds: (game: string) => invoke<Need[] | null>("game_needs", { game }),
   gameOptimizer: (game: string) => invoke<Optimizer>("game_optimizer", { game }),
   /** "" puts the game's original settings back; "file" uses `file`. */
   gameOptimize: (game: string, choice: Optimizer["choice"], file: string | null = null) => invoke<void>("game_optimize", { game, choice, file }),
-  nvidiaSupported: () => invoke<boolean>("nvidia_supported"),
   limiterSupported: () => invoke<boolean>("limiter_supported"),
-  framegenSupported: () => invoke<boolean>("framegen_supported"),
   localGuess: (exe: string) => invoke<string>("local_guess", { exe }),
   localSearch: (name: string) => invoke<LocalMatch[]>("local_search", { name }),
   localAdd: (exe: string, title: string, steamApp: number | null, picture: string | null) => invoke<string>("local_add", { exe, title, steamApp, picture }),

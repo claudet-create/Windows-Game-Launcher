@@ -105,6 +105,8 @@ body.solid { background: var(--solid-bg); }
 }
 .nav-item:hover { background: var(--nav-hover); }
 .nav-item.selected { background: var(--nav-selected); }
+.nav-item[aria-disabled] { color: var(--text-tertiary); opacity: 0.6; }
+.nav-item[aria-disabled], .nav-item[aria-disabled] .icon { background: none !important; scale: none !important; }
 .nav-item.selected::before {
   content: "";
   position: absolute; left: 0; top: 10px;

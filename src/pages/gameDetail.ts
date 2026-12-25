@@ -1,13 +1,11 @@
 import { open } from "@tauri-apps/plugin-dialog";
-import { api, events, STORE_NAMES, unlistenAll, type AccountInfo, type FgMode, type GameDetail, type GameFramegen, type JobView, type Need, type Optimizer, type Settings } from "../api";
+import { api, events, STORE_NAMES, unlistenAll, type AccountInfo, type GameDetail, type GameFramegen, type JobView, type Need, type Optimizer } from "../api";
 import { ownedByText } from "../libraryView";
 import { cardAction } from "../cardAction";
-import { upscales } from "../framegenView";
 import { formatBytes } from "../format";
 import { navigate } from "../router";
 import { animate, artImg, button, card, dblButton, dialog, errText, FADE, h, icon, ICONS, POP, slide, swap, toast, toggleSwitch, type PageRender } from "./page";
 import { dropdown } from "./dropdown";
-import { GENERATION, isFull, LIGHT } from "./framegen";
 import { startInstall } from "./install";
 import { playGame, starting, stopGame } from "./play";
 
@@ -138,29 +136,8 @@ export const renderGameDetail: PageRender = (el, route) => {
     } else if (g.prerequisites.length > 0) {
       notes.push(info(ICONS.info, `Needs ${g.prerequisites.join(", ")}`, "WGL doesn't install these. Install them yourself if the game asks."));
     }
-    if (inst && resolution && frames && upscales(frames.upscaling, tab.upscaling)) {
-      notes.push(
-        card({
-          icon: icon(ICONS.info, "icon card-icon"),
-          primary: "Launch resolution and WGL Upscaling work against each other",
-          secondary: "Launch resolution makes the whole screen smaller, so there's less for upscaling to fill. Set one of them back, and pick a smaller window in the game instead.",
-          extraClass: "warning",
-        }),
-      );
-    }
-
-    if (inst && nvidia === "dlss") {
-      notes.push(
-        info(
-          ICONS.bolt,
-          "This game has NVIDIA DLSS Frame Generation",
-          "Turn it on in the game's graphics settings, together with DLSS upscaling. It usually looks better than WGL's and slows the game down less.",
-        ),
-      );
-    }
 
     const playing: HTMLElement[] = [];
-    const modifications: HTMLElement[] = [];
     if (inst && display) {
       const { modes, current } = display;
       const size = (m: string) => m.replace("x", " × ");
@@ -180,71 +157,22 @@ export const renderGameDetail: PageRender = (el, route) => {
         ),
       );
     }
-    if (inst && frames) {
-      const saveFrames = (change: Partial<GameFramegen>, what: string, choice: string) => act(async () => {
-        const next = { ...frames!, ...change };
-        await api.gameFramegenSet(key, next);
-        frames = next;
-        nvidia = await api.gameNvidia(key).catch(() => null);
-        if (!("focus" in change)) draw(d); // nothing else follows it, and drawing would cut its switch short
-        toast(`${what} for ${g.title}: ${choice}${running ? " (from the next start)" : ""}`);
-      });
-      const pick = (what: string, options: [string, string][], value: string, change: (v: string) => Partial<GameFramegen>) =>
-        dropdown(options, value, (v) => saveFrames(change(v), what, options.find(([o]) => o === v)![1]), what);
-      const rates = (none: string, fps: number[]): [string, string][] => [["", none], ...fps.map((n): [string, string] => [String(n), `${n} fps`])];
-      if (limiter) {
-        playing.push(
-          info(
-            ICONS.speed,
-            "Frame limiter",
-            "The most frames per second the game makes by itself",
-            pick("Frame limiter", rates("No limit", [30, 36, 40, 45, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 240]), String(frames.limit ?? ""), (v) => ({ limit: Number(v) || null })),
-          ),
-        );
-      }
-
-      const more = (primary: string, secondary: string, control: HTMLElement) => card({ primary, secondary, right: [control], extraClass: "compact" });
-      const sizing: HTMLElement[] = [];
-      const screen = display?.current?.split("x").map(Number);
-      if (screen && !resolution && optimizer?.window && upscales(frames.upscaling, tab.upscaling)) {
-        const part = (of: number) => screen.map((n) => Math.floor((n * of) / 2) * 2).join(" × ");
-        const sizes: [string, string][] = [["quality", `${part(2 / 3)} (sharper)`], ["performance", `${part(1 / 2)} (faster)`], ["own", "Set it in the game"]];
-        sizing.push(more("Game resolution", "Set in a window when the game starts. Yours comes back when upscaling is off.", pick("Game resolution", sizes, frames.window, (v) => ({ window: v as GameFramegen["window"] }))));
-      }
-
-      const modes: [FgMode, string][] = [["off", "Off"], ...GENERATION, ...LIGHT.map(([mode, name]): [FgMode, string] => [mode, name])];
-      const mode = frames.generation ?? tab.generation;
-      const maker = {
-        dlss: "This game has NVIDIA's own. Turn it on in the game's graphics settings.",
-        smooth: "NVIDIA Smooth Motion adds the frames for this game",
-      };
-      const upscaled = upscales(frames.upscaling, tab.upscaling);
-      modifications.push(
+    if (inst && frames && limiter) {
+      const rates = [["", "No limit"], ...[30, 36, 40, 45, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 240].map((n) => [String(n), `${n} fps`])] as [string, string][];
+      playing.push(
         info(
-          ICONS.expand,
-          "WGL Upscaling",
-          upscaled && optimizer && !optimizer.window ? "Fills your screen with a smaller game window. Choose windowed mode and a lower resolution in the game." : "Fills your screen with a smaller game window",
-          pick("WGL Upscaling", [["default", `Use WGL setting (${tab.upscaling ? "On" : "Off"})`], ["off", "Off"], ["on", "On"]], frames.upscaling, (v) => ({ upscaling: v as GameFramegen["upscaling"] })),
-        ),
-        ...sizing,
-        info(
-          ICONS.bolt,
-          "WGL Frame Generation",
-          nvidia ? maker[nvidia] : "Adds frames between the game's own, for smoother motion",
-          pick("WGL Frame Generation", [["", `Use WGL setting (${modes.find(([m]) => m === tab.generation)![1].replace(/ \(.*/, "")})`], ...modes], frames.generation ?? "", (v) => ({ generation: (v || null) as FgMode | null })),
+          ICONS.speed,
+          "Frame limiter",
+          "The most frames per second the game makes by itself",
+          dropdown(rates, String(frames.limit ?? ""), (v) => act(async () => {
+            const next = { ...frames!, limit: Number(v) || null };
+            await api.gameFramegenSet(key, next);
+            frames = next;
+            draw(d);
+            toast(`Frame limiter for ${g.title}: ${rates.find(([o]) => o === v)![1]}${running ? " (from the next start)" : ""}`);
+          }), "Frame limiter"),
         ),
       );
-      // Only for frames WGL makes itself, so they are only here while it does.
-      if (!nvidia && isFull(mode)) {
-        modifications.push(
-          more("Frame target", "Adds only enough frames to get close to this", pick("Frame target", rates("As many as fit", [60, 75, 90, 100, 120, 144, 165, 180, 240]), String(frames.target ?? ""), (v) => ({ target: Number(v) || null }))),
-        );
-      }
-      if (!nvidia && mode !== "off") {
-        modifications.push(
-          more("Focus area", "Full effort in the middle of the screen, less at the edges", toggleSwitch(frames.focus, (on) => saveFrames({ focus: on }, "Focus area", on ? "On" : "Off"), "Focus area")),
-        );
-      }
     }
 
     if (inst) {
@@ -340,7 +268,6 @@ export const renderGameDetail: PageRender = (el, route) => {
       hero,
       ...notes,
       ...section("Playing", playing),
-      ...section("Frame Modifications", modifications),
       ...section("Game Optimizer", tuning),
       ...section("Files", files),
       ...section("Account", names.length > 0 ? [info(ICONS.person, ownedByText(names))] : []),
@@ -358,10 +285,8 @@ export const renderGameDetail: PageRender = (el, route) => {
   let running = false;
   let job: JobView | undefined;
   let last: GameDetail | null = null;
-  let nvidia: "dlss" | "smooth" | null = null;
   let optimizer: Optimizer | null = null;
   let needed: Need[] | null = null;
-  let tab: Pick<Settings["framegen"], "upscaling" | "generation"> = { upscaling: false, generation: "off" }; // the Frame Modifications tab's choices
 
   async function checkNeeds(): Promise<void> {
     needed = await api.gameNeeds(key).catch(() => null);
@@ -379,7 +304,6 @@ export const renderGameDetail: PageRender = (el, route) => {
       admin = await api.gameAdminGet(key).catch(() => false);
       frames = await api.gameFramegenGet(key).catch(() => null);
       limiter = await api.limiterSupported().catch(() => false);
-      tab = await api.settingsGet().then((s) => s.framegen).catch(() => tab);
       last = await api.gameDetail(key);
       draw(last);
       // These look through the game's folder, which can take a moment.
@@ -390,11 +314,6 @@ export const renderGameDetail: PageRender = (el, route) => {
         }).catch(() => {});
         void checkNeeds();
       }
-      void api.gameNvidia(key).then((found) => {
-        if (found === nvidia) return;
-        nvidia = found;
-        if (last) draw(last);
-      }).catch(() => {});
     } catch (e) {
       swap(
         body,

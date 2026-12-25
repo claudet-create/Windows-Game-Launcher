@@ -1,6 +1,6 @@
 [package]
 name = "wgl"
-version = "1.2.0"
+version = "1.2.1"
 description = "WGL: Windows Game Launcher"
 authors = ["Edward"]
 license = "GPL-3.0-or-later"
@@ -72,8 +72,8 @@ windows = { version = "0.61", features = ["UI_ViewManagement", "UI", "Win32_Glob
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]
-codegen-units = 1
-lto = true
+codegen-units = 16
+lto = "thin" # a full one takes three times as long to build, for a tenth less size
 opt-level = 3
 panic = "abort"
 strip = true

@@ -7,6 +7,9 @@ use crate::db::game_prefs::{FgChoice, GameFramegen};
 use crate::fg::interp::Quality;
 use crate::db::settings::{FgMode, FramegenSettings};
 
+/// Frame Modifications are out of WGL for now, whatever was chosen before. The choices stay saved.
+pub const OFFERED: bool = false;
+
 /// What the helper is started with.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct HelperOpts {

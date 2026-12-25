@@ -22,8 +22,8 @@ describe("parseHash", () => {
     expect(parseHash("#/performance")).toEqual({ page: "performance" });
   });
 
-  it("knows the frame generation page", () => {
-    expect(parseHash("#/framegen")).toEqual({ page: "framegen" });
+  it("opens the library in place of the frame generation page", () => {
+    expect(parseHash("#/framegen")).toEqual({ page: "library" });
   });
 
   it("round-trips a game key containing a colon", () => {

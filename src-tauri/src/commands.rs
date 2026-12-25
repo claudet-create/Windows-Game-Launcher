@@ -78,7 +78,7 @@ impl LaunchEvents for TauriLaunchEvents {
         let (own, generates, before) = {
             let db = state.db.lock().unwrap();
             let own = game_prefs::framegen(&db, game);
-            (own, crate::framegen::wants_nvidia(&settings::load(&db).framegen, own), game_prefs::nvidia(&db, game))
+            (own, crate::framegen::OFFERED && crate::framegen::wants_nvidia(&settings::load(&db).framegen, own), game_prefs::nvidia(&db, game))
         };
         let generates = generates && nvidia::supported();
         let limit = own.limit.filter(|_| nvidia::present());
@@ -119,7 +119,7 @@ fn size_window(state: &AppState, game: &GameKey) -> Result<(), String> {
     let (want, before) = {
         let db = state.db.lock().unwrap();
         let own = game_prefs::framegen(&db, game);
-        let upscales = crate::framegen::effective(&settings::load(&db).framegen, own, false).is_some_and(|o| o.upscale) && crate::framegen::supported();
+        let upscales = crate::framegen::OFFERED && crate::framegen::effective(&settings::load(&db).framegen, own, false).is_some_and(|o| o.upscale) && crate::framegen::supported();
         // With a launch resolution the whole screen is already smaller.
         let screen = crate::display::SystemDisplay::current().filter(|_| upscales && game_prefs::launch_resolution(&db, game).is_none());
         (screen.and_then(|s| Some((own.window.on(s)?, s))), game_prefs::window(&db, game))
@@ -148,7 +148,7 @@ pub fn sync_framegen(app: &AppHandle, game: &GameKey, running: bool) {
         // A game started without WGL keeps what WGL set for it last time.
         let nvidia = started_with || crate::db::game_prefs::nvidia(&db, game).iter().any(|c| c.setting == crate::nvidia::SMOOTH_MOTION);
         let s = settings::load(&db);
-        crate::framegen::effective(&s.framegen, crate::db::game_prefs::framegen(&db, game), nvidia).or(s.overlay.counts_frames().then_some(crate::framegen::COUNT))
+        crate::framegen::effective(&s.framegen, crate::db::game_prefs::framegen(&db, game), nvidia).filter(|_| crate::framegen::OFFERED).or(s.overlay.counts_frames().then_some(crate::framegen::COUNT))
     };
     let Some(opts) = opts else { return };
     if !crate::framegen::supported() {
@@ -760,12 +760,6 @@ pub async fn perf_snapshot(state: State<'_, AppState>) -> Result<crate::perf::Sn
     Ok(snap)
 }
 
-/// Whether this Windows can run WGL Upscaling.
-#[tauri::command]
-pub fn framegen_supported() -> bool {
-    crate::framegen::supported()
-}
-
 /// The resolutions the main display offers, and the one it is using now.
 #[tauri::command(async)]
 pub fn display_modes() -> DisplayModes {
@@ -819,29 +813,10 @@ pub fn game_framegen_set(state: State<'_, AppState>, game: String, choice: crate
     crate::db::game_prefs::set_framegen(&state.db.lock().unwrap(), &key, choice).map_err(|e| e.to_string())
 }
 
-/// Whether this PC has NVIDIA Smooth Motion.
-#[tauri::command(async)]
-pub fn nvidia_supported() -> bool {
-    crate::nvidia::supported()
-}
-
 /// Whether games can have a frame limit: NVIDIA's driver does it.
 #[tauri::command(async)]
 pub fn limiter_supported() -> bool {
     crate::nvidia::present()
-}
-
-/// Which of NVIDIA's frame generations a game gets: "dlss" (its own), "smooth" or none.
-#[tauri::command(async)]
-pub fn game_nvidia(state: State<'_, AppState>, game: String) -> Result<Option<&'static str>, String> {
-    let key = parse_key(&game)?;
-    let (path, wanted) = {
-        let db = state.db.lock().unwrap();
-        let path = installs::get(&db, key.store.as_str(), &key.id).map_err(|e| e.to_string())?.map(|i| i.path);
-        (path, crate::framegen::wants_nvidia(&settings::load(&db).framegen, crate::db::game_prefs::framegen(&db, &key)))
-    };
-    let Some(path) = path.filter(|_| crate::nvidia::supported()) else { return Ok(None) };
-    Ok(if crate::nvidia::look(Path::new(&path)).own { Some("dlss") } else { wanted.then_some("smooth") })
 }
 
 /// What a game needs on this PC, missing first. None when WGL can't tell.

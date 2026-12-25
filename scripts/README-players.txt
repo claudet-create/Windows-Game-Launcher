@@ -1,8 +1,7 @@
 WGL (Windows Game Launcher)
 
 Downloads and plays your Epic Games, GOG, Steam, itch.io and Amazon games without their own
-launchers, and games you add yourself. It can also upscale any windowed game and show generated
-frames between its real ones.
+launchers, and games you add yourself.
 
 To start: take both programs out of the zip into one folder, then open wgl.exe.
 
@@ -15,7 +14,7 @@ To start: take both programs out of the zip into one folder, then open wgl.exe.
   games only run through their own launchers.
 
 WGL is free software under the GNU General Public License, version 3 or later (LICENSE.txt), with no
-warranty. Its source is in the zip named "source" next to this one. Upscaling uses AMD FidelityFX
-Super Resolution 1 (LICENSE-FSR.txt). THIRD-PARTY.txt lists everything else that is built in.
+warranty. Its source is in the zip named "source" next to this one. wgl-fg.exe includes AMD
+FidelityFX Super Resolution 1 (LICENSE-FSR.txt). THIRD-PARTY.txt lists everything else that is built in.
 
 Not affiliated with any of these stores, or with AMD or NVIDIA.

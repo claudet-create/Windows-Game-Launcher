@@ -1,7 +1,7 @@
-export type Page = "library" | "downloads" | "performance" | "framegen" | "accounts" | "settings" | "game";
+export type Page = "library" | "downloads" | "performance" | "accounts" | "settings" | "game";
 export type Route = { page: Page; param?: string };
 
-const TOP_LEVEL: Page[] = ["library", "downloads", "performance", "framegen", "accounts", "settings"];
+const TOP_LEVEL: Page[] = ["library", "downloads", "performance", "accounts", "settings"];
 
 export function parseHash(hash: string): Route {
   const parts = hash.replace(/^#\/?/, "").split("/");

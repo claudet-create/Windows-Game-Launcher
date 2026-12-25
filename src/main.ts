@@ -10,14 +10,12 @@ import { renderAccounts } from "./pages/accounts";
 import { applyLook, applyTheme as applyThemeSetting, renderSettings } from "./pages/settings";
 import { api, events, type JobView } from "./api";
 import { renderGameDetail } from "./pages/gameDetail";
-import { renderFrameGen } from "./pages/framegen";
 import { renderPerformance } from "./pages/performance";
 
 const PAGES: Record<Page, PageRender> = {
   library: renderLibrary,
   downloads: renderDownloads,
   performance: renderPerformance,
-  framegen: renderFrameGen,
   accounts: renderAccounts,
   settings: renderSettings,
   game: renderGameDetail,
@@ -66,7 +64,7 @@ function wireChrome(): void {
   document.getElementById("back")!.addEventListener("click", () => go(history.back()));
   document.getElementById("forward")!.addEventListener("click", () => go(history.forward()));
   wireSmoothScroll(document.getElementById("content")!);
-  document.querySelectorAll<HTMLElement>(".nav-item").forEach((a) => {
+  document.querySelectorAll<HTMLElement>(".nav-item[data-page]").forEach((a) => {
     a.addEventListener("click", () => navigate({ page: a.dataset.page as Page }));
   });
   document.getElementById("search")!.addEventListener("input", () => {

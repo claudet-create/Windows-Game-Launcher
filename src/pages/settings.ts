@@ -72,7 +72,7 @@ export const renderSettings: PageRender = (el) => {
     swap(
       list,
       section("Games"),
-      onOff(ICONS.game, "notice_games", "Notice games started without WGL", "Installed games show as running however you started them, so the performance panel and Frame Modifications work in them too"),
+      onOff(ICONS.game, "notice_games", "Notice games started without WGL", "Installed games show as running however you started them, so the performance panel works in them too"),
       onOff(ICONS.play, "minimize_on_play", "Minimise WGL when a game starts", "Only for games you start from WGL"),
       section("Downloads"),
       row(
@@ -109,7 +109,7 @@ export const renderSettings: PageRender = (el) => {
       row(
         ICONS.info,
         `WGL (Windows Game Launcher) ${version}`,
-        "Free software under the GNU GPL v3 or later. Epic Games support is based on Legendary and Amazon support on nile (both GPL-3.0). Upscaling uses AMD FSR 1 (MIT). Not affiliated with Epic Games, GOG, Valve, itch.io, Amazon or AMD.",
+        "Free software under the GNU GPL v3 or later. Epic Games support is based on Legendary and Amazon support on nile (both GPL-3.0). Includes AMD FSR 1 (MIT). Not affiliated with Epic Games, GOG, Valve, itch.io, Amazon or AMD.",
       ),
     );
   }

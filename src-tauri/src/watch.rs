@@ -39,7 +39,7 @@ fn run(app: &AppHandle) {
         if listen != listening {
             listening = shortcut::set(listen);
         }
-        state.launches.ease(now.framegen.out_of_view, shortcut::front_process());
+        state.launches.ease(crate::framegen::OFFERED && now.framegen.out_of_view, shortcut::front_process());
         if shortcut::wait(if playing { Duration::from_millis(500) } else { LOOK_EVERY }) {
             let conn = state.db.lock().unwrap();
             let mut s = settings::load(&conn);
